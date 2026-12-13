@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Groupings;
+using Models.CLEM.Groupings;
 using Models.CLEM.Resources;
 using Models.Core;
 using System;
@@ -7,15 +7,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Resources;
 
 /// <summary>
-/// Descriptive summary provider for AnimalPricing
+/// Represents descriptive summary provider for AnimalPricing.
 /// </summary>
 public class LabourPricingSummary : DescriptiveSummaryProviderBase<LabourPricing>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="LabourPricingSummary"/> class.
     /// </summary>
     public LabourPricingSummary()
     {
@@ -51,7 +51,7 @@ public class LabourPricingSummary : DescriptiveSummaryProviderBase<LabourPricing
         if (group.Id != "defaulttype" && group.SelectedModels.Any())
         {
             generator.OpenBlock(id: "tablewrap", addTopBottomMargin: true);
-            Generator.CreateTable(new string[] { "Name", "Filter", "Rate per day" });
+            Generator.CreateTable(["Name", "Filter", "Rate per day"]);
         }
     }
 

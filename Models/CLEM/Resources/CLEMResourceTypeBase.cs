@@ -1,22 +1,18 @@
-using APSIM.Core;
+using Models.CLEM.Reporting;
 using Docker.DotNet.Models;
-using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
 using Models.CLEM.Interfaces;
 using Models.Core;
 using Models.Core.Attributes;
-using Models.PMF;
-using NetTopologySuite.Precision;
 using Newtonsoft.Json;
-using StdUnits;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
+using Models.CLEM.Extras;
 
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// CLEM Resource Type base model
+    /// Provides common functionality for all CLEM resource types.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
@@ -25,47 +21,60 @@ namespace Models.CLEM.Resources
     [Version(1, 0, 1, "")]
     public class CLEMResourceTypeBase : CLEMModel, IResourceWithTransactionType
     {
+        /// <summary>Represents the <c>Clock</c> component.</summary>
         [Link]
         private readonly IClock clock = null;
+        
+        /// <summary>Represents the <c>parent</c> component.</summary>
         private ResourceBaseWithTransactions parent;
-        private double amount = 0;
+        
+        /// <summary>The total mmount value.</summary>
+        private double totalAmount = 0;
+        
+        /// <summary>The total pending.</summary>
+        private double totalPending = 0;
+        
+        /// <summary>A dictionary representing pending amounts.</summary>
         private readonly Dictionary<ResourceRequest, double> pending = [];
+        
+        /// <summary>A value indicating whether the market store has been checked.</summary>
         private bool marketStoreChecked = false;
 
+        /// <summary>Tolerance of amounts reported.</summary>
         private const double TOLERANCE = 0.0000001;
 
         /// <summary>
-        /// The amount available accounting for unavailable and pending transactions.
+        /// Gets the amount available accounting for unavailable and pending transactions.
         /// </summary>
         [JsonIgnore]
-        public double AmountAvailable { get { return AmountTotal - AmountPending - AmountUnavailable; } }
+        public double AmountAvailable { get { return totalAmount - AmountPending - AmountUnavailable; } }
 
         /// <summary>
-        /// Total amount present
+        /// Gets the total amount present.
         /// </summary>
         [JsonIgnore]
-        public double AmountTotal { get { return amount; } }
+        public double AmountTotal { get { return totalAmount; } }
 
         /// <summary>
-        /// Amount in pending transactions
+        /// Gets the amount in pending transactions.
         /// </summary>
         [JsonIgnore]
-        public double AmountPending { get { return pending.Sum(a => a.Value); } }
+        public double AmountPending { get { return totalPending; } } 
 
         /// <summary>
-        /// Amount unavailable
+        /// Gets the amount unavailable.
         /// </summary>
         [JsonIgnore]
         public double AmountUnavailable { get; private set; }
 
         /// <summary>
-        /// A link to the equivalent market store for trading.
+        /// Gets or sets a link to the equivalent market store for trading.
         /// </summary>
         [JsonIgnore]
         public CLEMResourceTypeBase EquivalentMarketStore { get; set; }
 
         /// <summary>
-        /// Has a market store been found
+        /// Gets a value indicating whether a market store has been found.
         /// </summary>
         [JsonIgnore]
         public bool MarketStoreExists
@@ -77,7 +86,7 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>Commencing</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("Commencing")]
@@ -86,7 +95,7 @@ namespace Models.CLEM.Resources
             parent = Structure.FindParent<ResourceBaseWithTransactions>(recurse: true);
         }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMStartOfTimeStep</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMStartOfTimeStep")]
@@ -101,32 +110,35 @@ namespace Models.CLEM.Resources
                 }
             }
             pending.Clear();
+            totalPending = 0;
         }
 
         /// <summary>
-        /// Set the resource base with transaction parent of the resource type
+        /// Provides the resource base with transaction parent of the resource type.
         /// </summary>
-        /// <param name="resourceBaseParent"></param>
+        /// <param name="resourceBaseParent">The resourceBaseParent.</param>
         public void SetParentResourceBaseWithTransactions(ResourceBaseWithTransactions resourceBaseParent)
         {
             parent = resourceBaseParent;
         }
 
         /// <summary>
-        /// Does pricing exist for this type
+        /// Determines whether pricing exists for this type.
         /// </summary>
+        /// <param name="priceType">A value indicating the pricing style to check.</param>
+        /// <returns>True if the this is the specified pricing style, otherwise false.</returns>
         public bool PricingExists(PurchaseOrSalePricingStyleType priceType)
         {
-            // find pricing that is ok;
             return Structure.FindChildren<ResourcePricing>().Where(a => a.Enabled & ((a as ResourcePricing).PurchaseOrSale == PurchaseOrSalePricingStyleType.Both | (a as ResourcePricing).PurchaseOrSale == priceType) && (a as ResourcePricing).TimingOK).FirstOrDefault() != null;
         }
 
         /// <summary>
-        /// Resource price
+        /// Provides the price of the resource.
         /// </summary>
+        /// <param name="priceType">A value indicating the pricing style to check.</param>
+        /// <returns>The resulting price.</returns>
         public ResourcePricing Price(PurchaseOrSalePricingStyleType priceType)
         {
-            // find pricing that is ok;
             ResourcePricing price = null;
 
             // if market exists look for market pricing to override local pricing as all transactions will be through the market
@@ -175,7 +187,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Total value of resource
+        /// Gets the total value of resource.
         /// </summary>
         public double? Value
         {
@@ -186,32 +198,23 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Convert specified amount of this resource to another value using ResourceType supplied converter
+        /// Provides conversion of a specified resource amount using a named converter.
         /// </summary>
-        /// <param name="converterName">Name of converter to use</param>
-        /// <param name="amount">Amount to convert</param>
-        /// <returns>Value to report</returns>
+        /// <param name="converterName">Name of converter to use.</param>
+        /// <param name="amount">Amount to convert.</param>
+        /// <returns>Value of amount.</returns>
         public object ConvertTo(string converterName, double amount)
         {
-            // get converted value
             if (converterName.StartsWith('$'))
             {
                 // calculate price as special case using pricing structure if present.
                 ResourcePricing price;
-                PurchaseOrSalePricingStyleType style;
-                switch (converterName)
+                var style = converterName switch
                 {
-                    case "$gain":
-                        style = PurchaseOrSalePricingStyleType.Purchase;
-                        break;
-                    case "$loss":
-                        style = PurchaseOrSalePricingStyleType.Sale;
-                        break;
-                    default:
-                        style = PurchaseOrSalePricingStyleType.Both;
-                        break;
-                }
-
+                    "$gain" => PurchaseOrSalePricingStyleType.Purchase,
+                    "$loss" => PurchaseOrSalePricingStyleType.Sale,
+                    _ => PurchaseOrSalePricingStyleType.Both,
+                };
                 if (PricingExists(style))
                 {
                     price = Price(style);
@@ -275,20 +278,20 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Convert the current amount of this resource to another value using ResourceType supplied converter
+        /// Provides conversion of the current resource amount using a named converter.
         /// </summary>
-        /// <param name="converterName">Name of converter to use</param>
-        /// <returns>Value to report</returns>
+        /// <param name="converterName">Name of converter to use.</param>
+        /// <returns>Value of this resource store.</returns>
         public object ConvertTo(string converterName)
         {
             return ConvertTo(converterName, (this as IResourceType).AmountAvailable);
         }
 
         /// <summary>
-        /// Convert the current amount of this resource to another value using ResourceType supplied converter
+        /// Provides the conversion factor from a named <see cref="ResourceUnitsConverter"/>.
         /// </summary>
-        /// <param name="converterName">Name of converter to use</param>
-        /// <returns>Value to report</returns>
+        /// <param name="converterName">Name of converter to use.</param>
+        /// <returns>Value of this resource store.</returns>
         public double ConversionFactor(string converterName)
         {
             if (Structure.FindChildren<ResourceUnitsConverter>().Where(a => a.Name.Equals(converterName, StringComparison.CurrentCultureIgnoreCase)).FirstOrDefault() is not ResourceUnitsConverter converter)
@@ -302,7 +305,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Locate the equivalent store in a market if available
+        /// Determines if an equivalent store in a market is available.
         /// </summary>
         protected void FindEquivalentMarketStore()
         {
@@ -337,7 +340,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Determines if any transmutation is defined for this resource type
+        /// Gets a value indicating whether any transmutation is defined for this resource type.
         /// </summary>
         public bool TransmutationDefined
         {
@@ -348,37 +351,35 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Last transaction received
+        /// Gets or sets the last transaction received.
         /// </summary>
         [JsonIgnore]
         public ResourceTransaction LastTransaction { get; set; }
 
         /// <summary>
-        /// Resource transaction occurred
+        /// Resource transaction occurred.
         /// </summary>
         public event EventHandler TransactionOccurred;
 
         /// <summary>
-        /// Amount of last gain transaction
+        /// Gets or sets the amount of last gain transaction.
         /// </summary>
         [JsonIgnore]
         public double LastGain { get; set; }
 
         /// <summary>
-        /// Report a transaction with details for reporting
+        /// Reports a transaction with details.
         /// </summary>
-        /// <param name="type"></param>
-        /// <param name="amount"></param>
-        /// <param name="activity"></param>
-        /// <param name="relatesToResource"></param>
-        /// <param name="category"></param>
-        /// <param name="resource"></param>
-        /// <param name="extraInformation"></param>
-        public void ReportTransaction(TransactionType type, double amount, CLEMModel activity, string relatesToResource, string category, CLEMResourceTypeBase resource, object extraInformation = null)
+        /// <param name="type">A value specifying the type of transaction.</param>
+        /// <param name="amount">The amount.</param>
+        /// <param name="activity">The activity performing the transaction.</param>
+        /// <param name="relatesToResource">Name of another resource that this transaction relates to.</param>
+        /// <param name="category">The category to use.</param>
+        /// <param name="resource">The resource.</param>
+        public void ReportTransaction(TransactionType type, double amount, CLEMModel activity, string relatesToResource, string category, CLEMResourceTypeBase resource)
         {
             if (parent != null)
             {
-                // update the last transaction object of parent
                 parent.LastTransaction.TransactionType = type;
                 parent.LastTransaction.Amount = amount;
                 parent.LastTransaction.Activity = activity;
@@ -397,7 +398,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Handles reporting of transactions
+        /// Handles reporting of transactions.
         /// </summary>
         public void PerformTransactionOccurred()
         {
@@ -405,23 +406,21 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Add an amount to the resource.
+        /// Adds an amount to the resource.
         /// </summary>
-        /// <param name="amountToAdd">Amount to add to resource store</param>
-        /// <returns></returns>
+        /// <param name="amountToAdd">Amount to add to resource store.</param>
         protected void Add(double amountToAdd)
         {
-            amount += amountToAdd;
-            if (amount < TOLERANCE) amount = 0;
+            totalAmount += amountToAdd;
         }
 
         /// <summary>
-        /// Add resource to store from various sources with transaction handling and reporting.
+        /// Adds an object specifying an amount to the resource store with transaction handling and reporting.
         /// </summary>
-        /// <param name="resourceAmount">Object containing amount to be applied</param>
-        /// <param name="activity">Activity performing this transaction</param>
-        /// <param name="relatesToResource">Resource this transaction relates to</param>
-        /// <param name="category">Category of this resource transaction</param>
+        /// <param name="resourceAmount">Object containing amount to be applied.</param>
+        /// <param name="activity">Activity performing this transaction.</param>
+        /// <param name="relatesToResource">Name of another resource that this transaction relates to.</param>
+        /// <param name="category">Category of this resource transaction.</param>
         public void AddToResource(object resourceAmount, CLEMModel activity, string relatesToResource, string category)
         {
             // overridden methods will handle other types of resourceAmount object, this base method only handles double amounts and is used by most resource types. If other types are needed (e.g. food with nutritional information) then the resource type can override this method and handle the additional information as needed.
@@ -439,9 +438,9 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Remove amount based on a ResourceRequest object
+        /// Provides removal of an amount based on a ResourceRequest object.
         /// </summary>
-        /// <param name="request">Object containing amount required</param>
+        /// <param name="request">Object containing amount removed.</param>
         public void RemoveFromResource(ResourceRequest request)
         {
             if (request.Required == 0)
@@ -457,28 +456,31 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Remove a specified amount from the resource with additional pending details.
+        /// Provides removal of a specified amount from the resource with additional pending details.
         /// </summary>
-        /// <param name="amountToRemove">Amount to remove from resource store</param>
+        /// <param name="amountToRemove">Amount to remove from resource store.</param>
         /// <param name="pendingRequest">
-        /// Provides a the request if this is a pending transaction that has not yet been completed. This will not
-        /// reduce the amount total until available until the transaction is completed.
+        /// A resource request providing pending details.
         /// </param>
-        /// <returns>Amount removed</returns>
+        /// <returns>Amount removed.</returns>
         protected double RemoveFromResource(double amountToRemove, ResourceRequest pendingRequest)
         {
             amountToRemove = Math.Min(amountToRemove, AmountAvailable);
             if (pendingRequest is not null)
             {
-                if (!pending.TryAdd(pendingRequest, amountToRemove))
+                if (pending.TryAdd(pendingRequest, amountToRemove))
+                {
+                    totalPending += amountToRemove;
+                }
+                else
                 {
                     pending[pendingRequest] += amountToRemove;
+                    totalPending += amountToRemove;
                 }
             }
             else
             {
-                amount -= amountToRemove;
-                if (amount < TOLERANCE) amount = 0;
+                totalAmount -= amountToRemove;
             }
             return amountToRemove;
         }
@@ -494,26 +496,15 @@ namespace Models.CLEM.Resources
             }
             amount = Math.Min(amount, value);
             pending[request] -= amount;
+            totalPending -= amount;
         }
 
-        ///// <inheritdoc/>
-        //public void DecreasePendingByProportion(ResourceRequest request, double proportion)
-        //{
-        //    if (pending.Count == 0 || !request.TransactionPending || !pending.ContainsKey(request))
-        //    {
-        //        string warnMessage = $"Attempted to reduce a pending transaction for [r={Name}] that does not exist or is not pending.";
-        //        Warnings.CheckAndWrite(warnMessage, Summary, this, MessageType.Warning);
-        //        return;
-        //    }
-        //    pending[request] *= (1 - proportion);
-        //}
-
         /// <summary>
-        /// Performs a transaction by specified amount.
+        /// Performs the transaction from a ResourceRequest.
         /// </summary>
-        /// <param name="request">The amount of the transaction.</param>
+        /// <param name="request">The ResourceRequest for the transaction.</param>
         /// <param name="handlePendingTransaction">
-        /// This transaction should handle any pending amount rather than the amount provided.
+        /// A value indicating whether to handle any pending transaction rather than the amount provided.
         /// </param>
         public virtual void PerformTransaction(ResourceRequest request, bool handlePendingTransaction = false)
         {
@@ -524,6 +515,7 @@ namespace Models.CLEM.Resources
                 {
                     amountToRemove = value;
                     pending.Remove(request);
+                    totalPending -= value;
                 }
                 else
                 {
@@ -547,7 +539,7 @@ namespace Models.CLEM.Resources
             ReportTransaction(TransactionType.Loss, amountToRemove, request.ActivityModel, request.RelatesToResource, request.Category, this);
         }
 
-        /// <summary>A method to arrange clearing the activity status on CLEMStartOfTimeStep event.</summary>
+        /// <summary>An event handler responding to <c>CLEMManagePendingTransactions</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMManagePendingTransactions")]
@@ -559,34 +551,42 @@ namespace Models.CLEM.Resources
             foreach (var item in pending)
             {
                 item.Key.Provided = item.Value;
-                if (item.Value > 0)
+                if (item.Value >= 0)
                 {
-                    amount -= item.Key.Provided;
+                    totalAmount -= item.Key.Provided;
                     PerformTransaction(item.Key, true);
                 }
             }
             pending.Clear();
+            totalPending = 0;
         }
 
         /// <summary>
-        /// Set the amount of the resource. Use with caution as resources should be changed by add and remove methods.
+        /// Provides the ability to set the amount of the resource.
         /// </summary>
-        /// <param name="total">The total amount</param>
+        /// <param name="total">The total amount.</param>
+        /// <remarks>
+        /// Use with caution as resources should be changed by add and remove methods.
+        /// </remarks>
         public void Set(double total)
         {
-            amount = total;
+            totalAmount = total;
             if (pending.Count > 0) 
             {
                 string warnMessage = $"Pending transactions for [r={Name}] have not been completed at the time of a Set operation. Amount pending of [a={AmountPending}] was not reported";
                 Warnings.CheckAndWrite(warnMessage, Summary, this, MessageType.Warning);
             }
             pending.Clear();
+            totalPending = 0;
         }
 
         /// <summary>
-        /// Set the amount of the resource that is unavailable. This is influence TotalAvailable
+        /// Provides the ability to set the amount of the resource that is unavailable.
         /// </summary>
-        /// <param name="amount">The amount not available</param>
+        /// <param name="amount">The amount not available.</param>
+        /// <remarks>
+        /// This is influence TotalAvailable.
+        /// </remarks>
         public void SetUnavailable(double amount)
         {
             this.AmountUnavailable = amount;
@@ -599,3 +599,6 @@ namespace Models.CLEM.Resources
 
     }
 }
+
+
+

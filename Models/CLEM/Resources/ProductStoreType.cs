@@ -1,4 +1,5 @@
-﻿using Models.CLEM.Interfaces;
+using Models.CLEM.Extras;
+using Models.CLEM.Interfaces;
 using Models.Core;
 using Models.Core.Attributes;
 using Newtonsoft.Json;
@@ -7,9 +8,13 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Models.CLEM.Resources
 {
-    ///<summary>
-    /// Store for emission type
-    ///</summary> 
+    /// <summary>
+    /// Represents a product type.
+    /// </summary>
+    /// <remarks>
+    /// These are used to store and provide products on the farm that do not belong an other resource types (e.g
+    /// wool, cotton, timber, etc.).
+    /// </remarks>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
     [PresenterName("UserInterface.Presenters.PropertyPresenter")]
@@ -21,73 +26,63 @@ namespace Models.CLEM.Resources
     public class ProductStoreType : CLEMResourceTypeBase, IResourceType, IResourceWithTransactionType
     {
         /// <summary>
-        /// Unit type
+        /// Gets or sets the unit type.
         /// </summary>
         [Description("Units (nominal)")]
         public string Units { get; set; }
 
         /// <summary>
-        /// Starting amount
+        /// Gets or sets the starting amount.
         /// </summary>
         [Description("Starting amount")]
         [Required]
         public double StartingAmount { get; set; }
 
         /// <summary>
-        /// Current amount of this resource
+        /// Gets the current amount of this resource.
         /// </summary>
-        public double Amount { get { return amount; } }
-        double amount { get { return roundedAmount; } set { roundedAmount = Math.Round(value, 9); } }
+        public double Amount { get { return AmountRounded; } }
+
+        /// <summary>
+        /// Gets or sets the rounded amount.
+        /// </summary>
+        double AmountRounded { get { return roundedAmount; } set { roundedAmount = Math.Round(value, 9); } }
+
+        /// <summary>The rounded amount value.</summary>
         [NonSerialized]
         private double roundedAmount;
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseResource</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseResource")]
         private void OnCLEMInitialiseResource(object sender, EventArgs e)
         {
-            this.amount = 0;
+            this.AmountRounded = 0;
             if (StartingAmount > 0)
                 AddToResource(StartingAmount, null, null, "Starting value");
         }
 
         #region transactions
 
-        /// <summary>
-        /// Add product to store
-        /// </summary>
-        /// <param name="resourceAmount">Object to add. This object can be double or contain additional information (e.g. Nitrogen) of food being added</param>
-        /// <param name="activity">Name of activity adding resource</param>
-        /// <param name="relatesToResource"></param>
-        /// <param name="category"></param>
+        /// <inheritdoc/>
         public new void AddToResource(object resourceAmount, CLEMModel activity, string relatesToResource, string category)
         {
-            double amountAdded;
-            switch (resourceAmount)
+            var amountAdded = resourceAmount switch
             {
-                case FoodResourcePacket _:
-                    amountAdded = (resourceAmount as FoodResourcePacket).Amount;
-                    break;
-                case double _:
-                    amountAdded = (double)resourceAmount;
-                    break;
-                default:
-                    throw new Exception($"ResourceAmount object of type [{resourceAmount.GetType().Name}] is not supported in [r={Name}]");
-            }
-
+                FoodResourcePacket _ => (resourceAmount as FoodResourcePacket).Amount,
+                double _ => (double)resourceAmount,
+                _ => throw new Exception($"ResourceAmount object of type [{resourceAmount.GetType().Name}] is not supported in [r={Name}]"),
+            };
             if (amountAdded > 0)
             {
-                amount += amountAdded;
+                AmountRounded += amountAdded;
 
                 ReportTransaction(TransactionType.Gain, amountAdded, activity, relatesToResource, category, this);
             }
         }
 
-        /// <summary>
-        /// Remove from finance type store
-        /// </summary>
-        /// <param name="request">Resource request class with details.</param>
+        /// <inheritdoc/>
         public new void RemoveFromResource(ResourceRequest request)
         {
             if (request.Required == 0)
@@ -100,7 +95,7 @@ namespace Models.CLEM.Resources
             // avoid taking too much
             double amountRemoved = request.Required;
             amountRemoved = Math.Min(this.Amount, amountRemoved);
-            this.amount -= amountRemoved;
+            this.AmountRounded -= amountRemoved;
 
             // send to market if needed
             if (request.MarketTransactionMultiplier > 0 && EquivalentMarketStore != null)
@@ -113,15 +108,14 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>
-        /// Set the amount in an account.
-        /// </summary>
-        /// <param name="newAmount"></param>
+        /// <inheritdoc />
         public new void Set(double newAmount)
         {
-            amount = newAmount;
+            AmountRounded = newAmount;
         }
 
         #endregion
     }
 }
+
+

@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Activities;
+using Models.CLEM.Activities;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,15 +6,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Activities;
 
 /// <summary>
-/// Descriptive summary provider for Crop Activity Task
+/// Represents descriptive summary provider for Crop Activity Task.
 /// </summary>
 public class CropActivityTaskSummary : DescriptiveSummaryProviderBase<CropActivityTask>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="CropActivityTaskSummary"/> class with the specified parameters.
     /// </summary>
     public CropActivityTaskSummary()
     {

@@ -1,3 +1,4 @@
+using Models.CLEM.Extras;
 using APSIM.Shared.Extensions.Collections;
 using Models.AgPasture;
 using Models.CLEM.Activities;
@@ -14,8 +15,7 @@ using System.Linq;
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// This stores the parameters for a GrazeFoodType that links directly to an APSIM paddock containing forages for
-    /// grazing
+    /// Represents this stores the parameters for a GrazeFoodType that links directly to an APSIM paddock containing forages for grazing.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyCategorisedView")]
@@ -23,18 +23,37 @@ namespace Models.CLEM.Resources
     [ValidParent(ParentType = typeof(GrazeFoodStore))]
     [Description("This resource represents a link to an APSIM paddock with forages")]
     [HelpUri(@"Content/Features/Resources/Graze food store/GrazeFoodStoreAPSIMLink.htm")]
-    [ModelAssociations(associatedModels: new Type[] { typeof(RuminantParametersGrazing) }, associationStyles: new ModelAssociationStyle[] { ModelAssociationStyle.DescendentOfRuminantType })]
+    [ModelAssociations(associatedModels: [typeof(RuminantParametersGrazing)], associationStyles: [ModelAssociationStyle.DescendentOfRuminantType])]
     public class GrazeFoodStoreAPSIMLink : CLEMResourceTypeBase, IResourceWithTransactionType, IResourceType, IFeed, IGrazeFoodStoreType, IValidatableObject
     {
+        /// <summary>The gm2 tokg ha value.</summary>
         private const double gm2TokgHa = 10.0;
+        
+        /// <summary>The biomass added this year value.</summary>
         private double biomassAddedThisYear;
+        
+        /// <summary>The biomass consumed value.</summary>
         private double biomassConsumed;
+        
+        /// <summary>The forage models value.</summary>
         private List<ModelWithDigestibleBiomass> forageModels = [];
+        
+        /// <summary>The forages value.</summary>
         private Forages forages;
+        
+        /// <summary>The paddock value.</summary>
         private Zone paddock;
+        
+        /// <summary>The simple grazing value.</summary>
         private SimpleGrazing simpleGrazing;
-        private List<FoodResourceStore> intakeStoreRequests = [];
+        
+        /// <summary>The intake store requests value.</summary>
+        private readonly List<FoodResourceStore> intakeStoreRequests = [];
+        
+        /// <summary>The consumable wt value.</summary>
         private double consumableWt = 0;
+        
+        /// <summary>The total wt value.</summary>
         private double totalWt = 0;
 
         /// <inheritdoc/>
@@ -57,10 +76,11 @@ namespace Models.CLEM.Resources
         [Required, GreaterThanValue(0)]
         public double GrossEnergyContent { get; set; } = 18.4;
 
+        /// <summary>The rumen degradable protein percent value.</summary>
         private double rumenDegradableProteinPercent = 58;
 
         /// <summary>
-        /// Highest expected sward Dry Matter Digestibility (%)
+        /// Gets or sets the highest expected sward Dry Matter Digestibility (%).
         /// </summary>
         [Category("Farm", "Gut fill")]
         [Description("Highest Dry Matter Digestibility expected")]
@@ -69,7 +89,7 @@ namespace Models.CLEM.Resources
         public double HighestDMD { get; set; } = 58;
 
         /// <summary>
-        /// Lowest expected sward Dry Matter Digestibility (%)
+        /// Gets or sets the lowest expected sward Dry Matter Digestibility (%).
         /// </summary>
         [Category("Farm", "Gut fill")]
         [Description("Minimum Dry Matter Digestibility expected")]
@@ -78,7 +98,7 @@ namespace Models.CLEM.Resources
         public double LowestDMD { get; set; } = 42;
 
         /// <summary>
-        /// Value of gut fill for highest quality green pasture
+        /// Gets or sets the value of gut fill for highest quality green pasture.
         /// </summary>
         [Percentage, GreaterThanEqualValue(0)]
         [Category("Farm", "Quality")]
@@ -86,7 +106,7 @@ namespace Models.CLEM.Resources
         public double GutFillHighQuality { get; set; } = 0.08;
 
         /// <summary>
-        /// Value of gut fill for lowest quality cured pasture at min DMD
+        /// Gets the value of gut fill for lowest quality cured pasture at min DMD.
         /// </summary>
         [Percentage, GreaterThanEqualValue(0)]
         [Category("Farm", "Quality")]
@@ -105,7 +125,7 @@ namespace Models.CLEM.Resources
         public double NitrogenPercent { get; set; }
 
         /// <summary>
-        /// Style of providing the dry matter digestibility of pasture
+        /// Gets or sets a value specifying the style of providing the dry matter digestibility of pasture.
         /// </summary>
         [JsonIgnore]
         public DryMatterDigestibilityStyle DMDStyle { get; set; } = DryMatterDigestibilityStyle.EstimateFromNitrogenContent;
@@ -145,18 +165,18 @@ namespace Models.CLEM.Resources
         public SimpleGrazing SimpleGrazingModel => simpleGrazing;
 
         /// <summary>
-        /// The number of intake stores
+        /// The number of intake stores.
         /// </summary>
         public int NumberOfItakeStores => intakeStoreRequests.Count;
 
         /// <summary>
-        /// Get the name of a specified food store
+        /// Provides get the name of a specified food store.
         /// </summary>
-        /// <param name="index">0 based index of store in list</param>
-        /// <returns></returns>
+        /// <param name="index">0 Based index of store in list.</param>
+        /// <returns>The <see cref="string"/> value.</returns>
         public string GetStoreName(int index)
         {
-            if (index < 0 || !intakeStoreRequests.Any() || index > intakeStoreRequests.Count - 1)
+            if (index < 0 || intakeStoreRequests.Count == 0 || index > intakeStoreRequests.Count - 1)
                 return "Invalid";
             return intakeStoreRequests.ElementAt(index).Name;
         }
@@ -209,7 +229,7 @@ namespace Models.CLEM.Resources
         //public double IntakeQualityCoefficient { get; set; } = 1.7;
 
         /// <summary>
-        /// The biomass per hectare of pasture available
+        /// Gets the biomass per hectare of pasture available.
         /// </summary>
         public double KilogramsPerHa
         {
@@ -224,23 +244,24 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Converts an amount to units per hectare per day
+        /// Converts an amount to units per hectare per day.
         /// </summary>
-        /// <param name="amountToConvert">Amount to convert</param>
-        /// <param name="daysInTimeStep">Number of days in current time step</param>
+        /// <param name="amountToConvert">Amount to convert.</param>
+        /// <param name="daysInTimeStep">Number of days in current time step.</param>
+        /// <returns>The amount per ha per day.</returns>
         public double ConvertToPerHaPerDay(double amountToConvert, int daysInTimeStep)
         {
             return amountToConvert / paddock.Area / daysInTimeStep;
         }
 
         /// <summary>
-        /// Amount (tonnes per ha)
+        /// Gets or sets the amount at the start of the simulation (tonnes per ha).
         /// </summary>
         [JsonIgnore]
         public double TonnesPerHectareStartOfTimeStep { get; set; }
 
         /// <summary>
-        /// Amount (tonnes per ha)
+        /// Gets the amount in tonnes per ha.
         /// </summary>
         [JsonIgnore]
         public double TonnesPerHectare
@@ -256,7 +277,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Set the current pasture biomass for analysis
+        /// Provides set the current pasture biomass for analysis.
         /// </summary>
         public void SetCurrentBiomass()
         {
@@ -264,7 +285,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Get the new growth from the pasture model
+        /// Provides the new growth from the pasture model.
         /// </summary>
         public void GetNewGrowth()
         {
@@ -273,12 +294,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Get the biomass consumed from the pasture model
+        /// Provides the biomass consumed from the pasture model.
         /// </summary>
+        /// <returns>The amount of biomass consumed.</returns>
         public double GetConsumed() => biomassConsumed;
 
         /// <summary>
-        /// Percent utilisation
+        /// Gets the percent utilisation.
         /// </summary>
         public double PercentUtilisation
         {
@@ -293,7 +315,7 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseResource</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseResource")]
@@ -310,11 +332,12 @@ namespace Models.CLEM.Resources
 
             // do not include surface organic matter in feed pools
             forageModels = [.. forages.ModelsWithDigestibleBiomass.Where(m => m.Zone == paddock && !m.Name.Contains("SurfaceOrganic"))];
+
+            // initialise basture biomass properties ready for any pasture timers at start of simulation.
+            OnCLEMPastureReady(this, new());
         }
 
-        /// <summary>
-        /// Store amount of consumable pasture available for everyone at the start of the step (kg per hectare)
-        /// </summary>
+        /// <summary>An event handler responding to <c>CLEMPastureReady</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMPastureReady")]
@@ -359,7 +382,7 @@ namespace Models.CLEM.Resources
             //string devStyle = "BySpecies";
             string devStyle = "ByForageVSurfaceOM";
 
-            if (forageModels == null || !forageModels.Any())
+            if (forageModels == null || forageModels.Count == 0)
                 return [];
 
             var pools = forageModels
@@ -369,44 +392,37 @@ namespace Models.CLEM.Resources
                 })
                 .Select(provider => new GrazeAPSIMForagePool(this, provider, forages, paddock.Area));
 
-            switch (devStyle)
+            return devStyle switch
             {
-                case "ByDMD":
-                    // pools ordered by DMD steps (e.g. 0-10, 10-20, etc.) and grouped into FoodResourceStore for feeding to animals            
-                    return pools
-                    .GroupBy(s => Convert.ToInt32(s.DryMatterDigestibility / dmdStep) * dmdStep) // now group into DMD steps and place in ResourceFoodStore to feed to animals
-                    .Select(groups => new FoodResourceStore(
-                        [.. groups],
-                        greenAge,
-                        numberOfTimesteps,
-                        groups.Key.ToString()
-                        )
-                    ).OrderByDescending(a => a.Details.DryMatterDigestibility).ToList();
-                case "BySpecies":
-                    // pools ordered by species and grouped into FoodResourceStore for feeding to animals            
-                    return pools
-                    .GroupBy(s => s.Name.Split('.').First())
-                    .Select(groups => new FoodResourceStore(
-                        [.. groups],
-                        greenAge,
-                        numberOfTimesteps,
-                        groups.Key.ToString()
-                        )
-                    ).OrderByDescending(a => a.Details.DryMatterDigestibility).ToList();
-                case "ByForageVSurfaceOM":
-                    // all pools combined and excluding surface organic matter
-                    return pools
-                    .GroupBy(s => s.Name.Contains("Surface") == false)
-                    .Select(groups => new FoodResourceStore(
-                        [.. groups],
-                        greenAge,
-                        numberOfTimesteps,
-                        (groups.Key ? "SurfaceOrganicMatter" : "MixedSward")
-                        )
-                    ).OrderByDescending(a => a.Details.DryMatterDigestibility).ToList();
-                default:
-                    return [];
-            }
+                "ByDMD" => [.. pools
+                                    .GroupBy(s => Convert.ToInt32(s.DryMatterDigestibility / dmdStep) * dmdStep) // now group into DMD steps and place in ResourceFoodStore to feed to animals
+                                    .Select(groups => new FoodResourceStore(
+                                        [.. groups],
+                                        greenAge,
+                                        numberOfTimesteps,
+                                        groups.Key.ToString()
+                                        )
+                                    ).OrderByDescending(a => a.Details.DryMatterDigestibility)],// pools ordered by DMD steps (e.g. 0-10, 10-20, etc.) and grouped into FoodResourceStore for feeding to animals            
+                "BySpecies" => [.. pools
+                                    .GroupBy(s => s.Name.Split('.').First())
+                                    .Select(groups => new FoodResourceStore(
+                                        [.. groups],
+                                        greenAge,
+                                        numberOfTimesteps,
+                                        groups.Key.ToString()
+                                        )
+                                    ).OrderByDescending(a => a.Details.DryMatterDigestibility)],// pools ordered by species and grouped into FoodResourceStore for feeding to animals            
+                "ByForageVSurfaceOM" => [.. pools
+                                    .GroupBy(s => s.Name.Contains("Surface") == false)
+                                    .Select(groups => new FoodResourceStore(
+                                        [.. groups],
+                                        greenAge,
+                                        numberOfTimesteps,
+                                        (groups.Key ? "SurfaceOrganicMatter" : "MixedSward")
+                                        )
+                                    ).OrderByDescending(a => a.Details.DryMatterDigestibility)],// all pools combined and excluding surface organic matter
+                _ => [],
+            };
 
             // think about different approaches
             // 1. whole avearge pasture pool (DMD step = 100)
@@ -419,8 +435,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Method to provide conversion factor to tonnes and/or hectares
+        /// Provides metrics for the reporting by pools.
         /// </summary>
+        /// <param name="grazeProperty">The property to report.</param>
+        /// <param name="tonnes">A value indicating whether to convert to tonnes.</param>
+        /// <param name="hectares">A value indicating whether to convert to hectares.</param>
+        /// <param name="age">The age of the pasture.</param>
+        /// <returns>The value to report.</returns>
         public double Report(string grazeProperty, bool tonnes = false, bool hectares = false, int age = -1)
         {
             double convertToKgInPaddock = 10.0 * paddock.Area;
@@ -431,21 +452,29 @@ namespace Models.CLEM.Resources
                 case "Amount":
                     if (age < 0)
                     {
-                        valueToUse = intakeStoreRequests.SelectMany(a => a.Pools).Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Total.Wt * convertToKgInPaddock)) / convert;
+                        valueToUse = AmountTotal / convert; // intakeStoreRequests.SelectMany(a => a.Pools).Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Total.Wt * convertToKgInPaddock)) / convert;
                     }
                     else
                     {
-                        valueToUse = intakeStoreRequests.ElementAt(age).Pools.Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Total.Wt * convertToKgInPaddock)) / convert;
+                        valueToUse = intakeStoreRequests.ElementAt(age).Pools.Cast<GrazeAPSIMForagePool>().Sum(p =>
+                        {
+                            double getKgInPaddockWt(PMF.Interfaces.DamageableBiomass b) => b.Total.Wt * convertToKgInPaddock;
+                            return p.BiomassModel.Material.Sum(getKgInPaddockWt);
+                        }) / convert;
                     }
                     break;
                 case "AmountConsumable":
                     if (age < 0)
                     {
-                        valueToUse = intakeStoreRequests.SelectMany(a => a.Pools).Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Consumable.Wt * convertToKgInPaddock)) / convert;
+                        valueToUse = AmountAvailable / convert; // intakeStoreRequests.SelectMany(a => a.Pools).Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Consumable.Wt * convertToKgInPaddock)) / convert;
                     }
                     else
                     {
-                        valueToUse = intakeStoreRequests.ElementAt(age).Pools.Cast<GrazeAPSIMForagePool>().Sum(p => p.BiomassModel.Material.Sum(b => b.Consumable.Wt * convertToKgInPaddock)) / convert;
+                        valueToUse = intakeStoreRequests.ElementAt(age).Pools.Cast<GrazeAPSIMForagePool>().Sum(p =>
+                        {
+                            double getKgConsumedInPaddock(PMF.Interfaces.DamageableBiomass b) => b.Consumable.Wt * convertToKgInPaddock;
+                            return p.BiomassModel.Material.Sum(getKgConsumedInPaddock);
+                        }) / convert;
                     }
                     break;
                 case "Growth":
@@ -496,14 +525,14 @@ namespace Models.CLEM.Resources
         #region transactions
 
         /// <summary>
-        /// Remove a specified amount from the resource.
+        /// Provides remove a specified amount from the resource.
         /// </summary>
-        /// <param name="amountToRemove">Amount to remove from resource store</param>
+        /// <param name="amountToRemove">Amount to remove from resource store.</param>
         /// <param name="pendingRequest">
         /// Provides a the request if this is a pending transaction that has not yet been completed. This will not
         /// reduce the amount total until available until the transaction is completed.
         /// </param>
-        /// <returns>Amount removed</returns>
+        /// <returns>Amount removed.</returns>
         protected double Remove(double amountToRemove, ResourceRequest pendingRequest)
         {
             amountToRemove = base.RemoveFromResource(amountToRemove, pendingRequest);
@@ -523,11 +552,11 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Decrease pending for specified food resource store
+        /// Provides decrease pending for specified food resource store.
         /// </summary>
-        /// <param name="request"></param>
-        /// <param name="store"></param>
-        /// <param name="amount"></param>
+        /// <param name="request">The request.</param>
+        /// <param name="store">The store.</param>
+        /// <param name="amount">The amount.</param>
         public void DecreasePendingByStore(ResourceRequest request, FoodResourceStore store, double amount)
         {
             for (int i = 0; i < store.Pools.Count; i++)
@@ -572,13 +601,7 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>
-        /// Performs a transaction by specified amount.
-        /// </summary>
-        /// <param name="request">The amount of the transaction.</param>
-        /// <param name="handlePendingTransaction">
-        /// This transaction should handle any pending amount rather than the amount provided.
-        /// </param>
+        /// <inheritdoc/>
         public override void PerformTransaction(ResourceRequest request, bool handlePendingTransaction = false)
         {
             double provided = 0;
@@ -633,3 +656,6 @@ namespace Models.CLEM.Resources
         }
     }
 }
+
+
+

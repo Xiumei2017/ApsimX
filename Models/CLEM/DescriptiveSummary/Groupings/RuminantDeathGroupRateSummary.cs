@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Groupings;
+using Models.CLEM.Groupings;
 using Models.CLEM.Resources;
 using System;
 using System.Collections.Generic;
@@ -9,15 +9,15 @@ using System.Threading.Tasks;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Ruminant Group filter
+/// Represents descriptive summary provider for the Ruminant Group filter.
 /// </summary>
 public class RuminantDeathGroupRateSummary : GroupSummaryBase<RuminantDeathGroupRate>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="RuminantDeathGroupRateSummary"/> class with the specified parameters.
     /// </summary>
     public RuminantDeathGroupRateSummary()
     {
@@ -45,12 +45,12 @@ public class RuminantDeathGroupRateSummary : GroupSummaryBase<RuminantDeathGroup
                     }
                     else
                     {
-                        htmlWriter.Write($"{generator.DisplayErrorSnippet("Missing Grow or GrowPF parameters")}");
+                        htmlWriter.Write($"{DescriptiveSummaryGenerator.DisplayErrorSnippet("Missing Grow or GrowPF parameters")}");
                     }
                 }
                 break;
             case ParameterStyle.Specify:
-                htmlWriter.Write($"The annual mortality rate of {generator.DisplaySummaryValueSnippet(ModelTyped.Rate, warnZero: true)} will be applied to the specified individuals each time step to determine if death occurs.");
+                htmlWriter.Write($"The annual mortality rate of {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.Rate, warnZero: true)} will be applied to the specified individuals each time step to determine if death occurs.");
                 break;
             default:
                 break;

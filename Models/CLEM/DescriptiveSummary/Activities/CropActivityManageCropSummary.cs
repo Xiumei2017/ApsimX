@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Activities;
+using Models.CLEM.Activities;
 using Models.CLEM.Groupings;
 using Models.CLEM.Resources;
 using System;
@@ -8,15 +8,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Activities;
 
 /// <summary>
-/// Descriptive summary provider for Crop Activity Manage Crop
+/// Represents descriptive summary provider for Crop Activity Manage Crop.
 /// </summary>
 public class CropActivityManageCropSummary : DescriptiveSummaryProviderBase<CropActivityManageCrop>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="CropActivityManageCropSummary"/> class.
     /// </summary>
     public CropActivityManageCropSummary()
     {
@@ -63,18 +63,18 @@ public class CropActivityManageCropSummary : DescriptiveSummaryProviderBase<Crop
         }
         else
         {
-            htmlWriter.Write($"{generator.DisplaySummaryValueSnippet(ModelTyped.AreaRequested, errorString: "Not Set")}");
+            htmlWriter.Write($"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.AreaRequested, errorString: "Not Set")}");
 
             if (parentLand == null)
             {
-                htmlWriter.Write($"{generator.DisplayErrorSnippet("UNITS NOT SET")}");
+                htmlWriter.Write($"{DescriptiveSummaryGenerator.DisplayErrorSnippet("UNITS NOT SET")}");
             }
             else
             {
-                htmlWriter.Write($"{generator.DisplaySummaryValueSnippet(parentLand.UnitsOfArea)}");
+                htmlWriter.Write($"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(parentLand.UnitsOfArea)}");
             }
         }
-        htmlWriter.Write($"of {generator.DisplaySummaryValueSnippet(ModelTyped.LandItemNameToUse, "Resource not set", HTMLSummaryStyle.Resource)}");
+        htmlWriter.Write($"of {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.LandItemNameToUse, "Resource not set", HTMLSummaryStyle.Resource)}");
         generator.AddBlockWithText(htmlWriter.ToString());
     }
 }

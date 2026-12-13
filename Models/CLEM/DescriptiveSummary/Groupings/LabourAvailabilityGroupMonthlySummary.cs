@@ -1,4 +1,4 @@
-﻿using Models.CLEM;
+using Models.CLEM;
 using Models.CLEM.Activities;
 using Models.CLEM.DescriptiveSummary;
 using Models.CLEM.Groupings;
@@ -8,15 +8,15 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Ruminant Feed Group filter
+/// Represents descriptive summary provider for the Ruminant Feed Group filter.
 /// </summary>
 public class LabourAvailabilityGroupMonthlySummary : GroupSummaryBase<LabourAvailabilityGroupMonthly>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="LabourAvailabilityGroupMonthlySummary"/> class.
     /// </summary>
     public LabourAvailabilityGroupMonthlySummary()
     {
@@ -53,17 +53,17 @@ public class LabourAvailabilityGroupMonthlySummary : GroupSummaryBase<LabourAvai
 
         generator.CloseMostRecentBlock("labourAvailabilityItem_filters");
         string values = "";
-        string[] monthNames = DateTimeFormatInfo.CurrentInfo.MonthNames.Select(a => a.Substring(0, 3)).ToArray();
+        string[] monthNames = [.. DateTimeFormatInfo.CurrentInfo.MonthNames.Select(a => a[..3])];
         for (int month = 0; month < 12; month++)
         {
-            values += $"{monthNames[month]}:{generator.DisplaySummaryValueSnippet(ModelTyped.MonthlyValues[month], warnZero: true)}";
+            values += $"{monthNames[month]}:{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.MonthlyValues[month], warnZero: true)}";
             if (month < 11)
                 values += ", ";
         }
 
         if (FormatForParentControl)
         {
-            generator.AddBlockWithText(generator.DisplaySummaryValueSnippet(values), tag: "td", classString: "");
+            generator.AddBlockWithText(DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(values), tag: "td", classString: "");
             generator.CloseMostRecentBlock("labourAvailabilityItem_row");
         }
     }

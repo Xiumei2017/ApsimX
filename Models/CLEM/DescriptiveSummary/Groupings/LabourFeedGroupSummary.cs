@@ -1,4 +1,4 @@
-﻿using Models.CLEM;
+using Models.CLEM;
 using Models.CLEM.Activities;
 using Models.CLEM.DescriptiveSummary;
 using Models.CLEM.Groupings;
@@ -7,15 +7,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Labour Feed Group filter
+/// Represents descriptive summary provider for the Labour Feed Group filter.
 /// </summary>
 public class LabourFeedGroupSummary : GroupSummaryBase<LabourFeedGroup>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="LabourFeedGroupSummary"/> class.
     /// </summary>
     public LabourFeedGroupSummary()
     {
@@ -51,7 +51,7 @@ public class LabourFeedGroupSummary : GroupSummaryBase<LabourFeedGroup>
         {
             case LabourFeedActivityTypes.SpecifiedDailyAmountPerAE:
             case LabourFeedActivityTypes.SpecifiedDailyAmountPerIndividual:
-                htmlWriter.Write($"{generator.DisplaySummaryValueSnippet(ModelTyped.Value, errorNotSet: true)}");
+                htmlWriter.Write($"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.Value, errorNotSet: true)}");
                 break;
             default:
                 break;
@@ -78,7 +78,7 @@ public class LabourFeedGroupSummary : GroupSummaryBase<LabourFeedGroup>
                 break;
         }
         style += "is fed to each individual that matches the following conditions:";
-        generator.DisplaySummaryValueSnippet(style);
+        htmlWriter.Write(style);
         generator.AddBlockWithText(htmlWriter.ToString());
     }
 }

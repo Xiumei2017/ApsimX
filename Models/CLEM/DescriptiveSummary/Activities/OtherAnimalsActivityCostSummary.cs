@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Activities;
+using Models.CLEM.Activities;
 using Models.CLEM.Groupings;
 using Models.CLEM.Resources;
 using Models.Core;
@@ -6,10 +6,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Activities;
 
 /// <summary>
-/// Descriptive summary provider for Other Animals Activity Cost
+/// Represents descriptive summary provider for Other Animals Activity Cost.
 /// </summary>
 public class OtherAnimalsActivityCostSummary : DescriptiveSummaryProviderBase<OtherAnimalsActivityCost>
 {

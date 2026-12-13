@@ -1,4 +1,5 @@
-﻿using Models.CLEM.Interfaces;
+using Models.CLEM.Extras;
+using Models.CLEM.Interfaces;
 using Models.Core;
 using Models.Core.Attributes;
 using Newtonsoft.Json;
@@ -10,9 +11,9 @@ using System.Linq;
 
 namespace Models.CLEM.Resources
 {
-    ///<summary>
-    /// Store for manure
-    ///</summary> 
+    /// <summary>
+    /// Represents a product store specifically for managing manure.
+    /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
     [PresenterName("UserInterface.Presenters.PropertyPresenter")]
@@ -23,63 +24,63 @@ namespace Models.CLEM.Resources
     [MinimumTimeStepPermitted(TimeStepTypes.Daily)]
     public class ProductStoreTypeManure : CLEMResourceTypeBase, IResourceWithTransactionType, IResourceType
     {
+        /// <summary>The CLEMevents component.</summary>
         [Link(IsOptional = true)]
         private readonly CLEMEvents events = null;
 
         /// <summary>
-        /// Unit type
+        /// Gets or sets the unit type.
         /// </summary>
         [Description("Units (nominal)")]
         public string Units { get; set; }
 
         /// <summary>
-        /// List of all uncollected manure stores
-        /// These present manure in the field and yards
+        /// A list of all uncollected manure stores representing manure in the field and yards.
         /// </summary>
         [NonSerialized]
         public List<ManureStoreUncollected> UncollectedStores;
 
         /// <summary>
-        /// Biomass decay rate each time step
+        /// Gets or sets the biomass decay rate each time step.
         /// </summary>
         [Description("Biomass decay rate each time step")]
         [Required, Proportion]
         public double DecayRate { get; set; }
 
         /// <summary>
-        /// Moisture decay rate each time step
+        /// Gets or sets the moisture loss rate each time step.
         /// </summary>
-        [Description("Moisture decay rate each time step")]
+        [Description("Moisture loss rate each time step")]
         [Required, Proportion]
         public double MoistureDecayRate { get; set; }
 
         /// <summary>
-        /// Proportion moisture of fresh manure
+        /// Gets or sets the proportion moisture of fresh manure.
         /// </summary>
         [Description("Proportion moisture of fresh manure")]
         [Required, Proportion]
         public double ProportionMoistureFresh { get; set; }
 
         /// <summary>
-        /// Maximum age manure lasts
+        /// Gets or sets the maximum age manure lasts.
         /// </summary>
         [Description("Maximum age manure lasts")]
         [Units("years, months, days")]
         public AgeSpecifier MaximumAge { get; set; } = new int[] { 12, 0 };
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseResource</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseResource")]
         private void OnCLEMInitialiseResource(object sender, EventArgs e)
         {
-            UncollectedStores = new List<ManureStoreUncollected>();
+            UncollectedStores = [];
             Initialise();
         }
 
-        /// <summary>
-        /// Overrides the base class method to allow for clean up
-        /// </summary>
+        /// <summary>An event handler responding to <c>Completed</c> for handling the event.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The e.</param>
         [EventSubscribe("Completed")]
         private void OnSimulationCompleted(object sender, EventArgs e)
         {
@@ -88,13 +89,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Method to add uncollected manure to stores
+        /// Provides add uncollected manure to stores.
         /// </summary>
-        /// <param name="storeName">Name of store to add manure to</param>
-        /// <param name="amount">Amount (dry weight) of manure to add</param>
+        /// <param name="storeName">Name of store to add manure to.</param>
+        /// <param name="amount">Amount (dry weight) of manure to add.</param>
         public void AddUncollectedManure(string storeName, double amount)
         {
-            ManureStoreUncollected store = UncollectedStores.Where(a => a.Name.ToLower() == storeName.ToLower()).FirstOrDefault();
+            ManureStoreUncollected store = UncollectedStores.Where(a => a.Name.Equals(storeName, StringComparison.CurrentCultureIgnoreCase)).FirstOrDefault();
             if (store == null)
             {
                 store = new ManureStoreUncollected() { Name = storeName };
@@ -109,9 +110,7 @@ namespace Models.CLEM.Resources
             pool.Amount += amount;
         }
 
-        /// <summary>
-        /// Function to age manure pools
-        /// </summary>
+        /// <summary>An event handler responding to <c>CLEMAgeResources</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMAgeResources")]
@@ -132,15 +131,14 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Method to collect manure from uncollected manure stores
-        /// Manure is collected from freshest to oldest
+        /// Collects manure from uncollected manure stores with manure collected from freshest to oldest.
         /// </summary>
-        /// <param name="storeName">Name of store to add manure to</param>
-        /// <param name="resourceLimiter">Reduction due to limited resources</param>
-        /// <param name="activity">Name of activity performing collection</param>
+        /// <param name="storeName">Name of store to add manure to.</param>
+        /// <param name="resourceLimiter">Reduction due to limited resources.</param>
+        /// <param name="activity">Name of activity performing collection.</param>
         public void Collect(string storeName, double resourceLimiter, CLEMModel activity)
         {
-            ManureStoreUncollected store = UncollectedStores.Where(a => a.Name.ToLower() == storeName.ToLower()).FirstOrDefault();
+            ManureStoreUncollected store = UncollectedStores.Where(a => a.Name.Equals(storeName, StringComparison.CurrentCultureIgnoreCase)).FirstOrDefault();
             if (store != null)
             {
                 double limiter = Math.Max(Math.Min(resourceLimiter, 1.0), 0);
@@ -161,29 +159,33 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Current amount of this resource
+        /// Gets the current amount of this resource.
         /// </summary>
-        public new double AmountTotal { get { return amount; } }
-        private double amount { get { return roundedAmount; } set { roundedAmount = Math.Round(value, 9); } }
+        public new double AmountTotal { get { return AmountRounded; } }
+
+        /// <summary>Gets or sets the <c>AmountRounded</c> operation.</summary>
+        private double AmountRounded { get { return roundedAmount; } set { roundedAmount = Math.Round(value, 9); } }
+        
+        /// <summary>The rounded amount value.</summary>
         private double roundedAmount;
 
         /// <summary>
-        /// Initialise resource type
+        /// Provides initialise resource type.
         /// </summary>
         public void Initialise()
         {
-            this.amount = 0;
+            this.AmountRounded = 0;
         }
 
         #region transactions
 
         /// <summary>
-        /// Add money to account
+        /// Adds manure to the store.
         /// </summary>
-        /// <param name="resourceAmount">Object to add. This object can be double or contain additional information (e.g. Nitrogen) of food being added</param>
-        /// <param name="activity">Name of activity adding resource</param>
-        /// <param name="relatesToResource"></param>
-        /// <param name="category"></param>
+        /// <param name="resourceAmount">Object to add. This object can be double or contain additional information (e.g. Nitrogen) of food being added.</param>
+        /// <param name="activity">Name of activity adding resource.</param>
+        /// <param name="relatesToResource">Name of another resource that this transaction relates to.</param>
+        /// <param name="category">The transaction category to use.</param>
         public new void AddToResource(object resourceAmount, CLEMModel activity, string relatesToResource, string category)
         {
             if (resourceAmount.GetType().ToString() != "System.Double")
@@ -192,63 +194,64 @@ namespace Models.CLEM.Resources
             double amountAdded = (double)resourceAmount;
             if (amountAdded > 0)
             {
-                amount += amountAdded;
+                AmountRounded += amountAdded;
 
                 ReportTransaction(TransactionType.Gain, amountAdded, activity, relatesToResource, category, this);
             }
         }
 
         /// <summary>
-        /// Set the amount in an account.
+        /// Provides set the amount in an account.
         /// </summary>
-        /// <param name="newAmount"></param>
+        /// <param name="newAmount">The newAmount.</param>
         public new void Set(double newAmount)
         {
-            amount = newAmount;
+            AmountRounded = newAmount;
         }
 
         #endregion
     }
 
     /// <summary>
-    /// Individual store of uncollected manure
+    /// Represents individual store of uncollected manure.
     /// </summary>
     public class ManureStoreUncollected
     {
         /// <summary>
-        /// Name of store (eg yards, paddock name etc)
+        /// Gets or sets the name of store (eg yards, paddock name etc).
         /// </summary>
         public string Name { get; set; }
 
         /// <summary>
-        /// Pools of manure in this store
+        /// Pools of manure in this store.
         /// </summary>
-        public List<ManurePool> Pools = new List<ManurePool>();
+        public List<ManurePool> Pools = [];
     }
 
     /// <summary>
-    /// Individual uncollected manure pool to track age and decomposition
+    /// Represents individual uncollected manure pool to track age and decomposition.
     /// </summary>
     public class ManurePool
     {
         /// <summary>
-        /// Age of pool (in timesteps)
+        /// Gets or sets the age of pool (in timesteps).
         /// </summary>
         public int Age { get; set; }
+
         /// <summary>
-        /// Amount (dry weight) in pool
+        /// Gets or sets the amount (dry weight) in pool.
         /// </summary>
         public double Amount { get; set; }
 
         /// <summary>
-        /// Proportion water in pool
+        /// Gets or sets the proportion water in pool.
         /// </summary>
         public double ProportionMoisture { get; set; }
 
         /// <summary>
-        /// Calculate wet weight of pool
+        /// Gets the calculated wet weight of pool.
         /// </summary>
-        /// <returns>Wet weight</returns>
+        /// <returns>Wet weight.</returns>
         public double WetWeight
         {
             get
@@ -258,3 +261,7 @@ namespace Models.CLEM.Resources
         }
     }
 }
+
+
+
+

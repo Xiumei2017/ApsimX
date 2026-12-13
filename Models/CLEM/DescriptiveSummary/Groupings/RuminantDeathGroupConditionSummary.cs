@@ -1,4 +1,4 @@
-﻿using Models.CLEM.Groupings;
+using Models.CLEM.Groupings;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,15 +6,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Ruminant Group filter
+/// Represents descriptive summary provider for the Ruminant Group filter.
 /// </summary>
 public class RuminantDeathGroupConditionSummary : GroupSummaryBase<RuminantDeathGroupCondition>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="RuminantDeathGroupConditionSummary"/> class with the specified parameters.
     /// </summary>
     public RuminantDeathGroupConditionSummary()
     {
@@ -43,9 +43,9 @@ public class RuminantDeathGroupConditionSummary : GroupSummaryBase<RuminantDeath
             default:
                 break;
         }
-        htmlWriter.Write($"Specified individuals with a {generator.DisplaySummaryValueSnippet(style, errorNotSet: true)}");
-        htmlWriter.Write($" less than {generator.DisplaySummaryValueSnippet(ModelTyped.CutOff, warnZero: true)}");
-        htmlWriter.Write($" have a probability of death of {generator.DisplaySummaryValueSnippet(ModelTyped.ProbabilityOfDying, warnZero: true)} for the time step.");
+        htmlWriter.Write($"Specified individuals with a {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(style, errorNotSet: true)}");
+        htmlWriter.Write($" less than {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.CutOff, warnZero: true)}");
+        htmlWriter.Write($" have a probability of death of {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.ProbabilityOfDying, warnZero: true)} for the time step.");
         generator.AddBlockWithText(htmlWriter.ToString());
     }
 }

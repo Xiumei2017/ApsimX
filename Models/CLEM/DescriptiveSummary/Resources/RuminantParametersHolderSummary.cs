@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing;
+using DocumentFormat.OpenXml.Drawing;
 using DocumentFormat.OpenXml.EMMA;
 using Models.CLEM.Interfaces;
 using Models.CLEM.Resources;
@@ -10,15 +10,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Resources;
 
 /// <summary>
-/// Ruminant Parameters component descriptive summary
+/// Represents ruminant Parameters component descriptive summary.
 /// </summary>
 public class RuminantParametersHolderSummary : DescriptiveSummaryProviderBase<RuminantParametersHolder>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="RuminantParametersHolderSummary"/> class with the specified parameters.
     /// </summary>
     public RuminantParametersHolderSummary()
     {
@@ -60,9 +60,9 @@ public class RuminantParametersHolderSummary : DescriptiveSummaryProviderBase<Ru
                 using (generator.OpenBlock("childgroupborder"))
                 {
                     generator.AddBlockWithText($"Parameters related to {param.Key}", "detailsnote");
-                    foreach (var item in param)
+                    foreach (var (componentName, propertyName, category, description, value) in param)
                     {
-                        generator.AddSummaryParameterSnippet(item.componentName, $"{item.description} {item.value}");
+                        generator.AddSummaryParameterSnippet(componentName, $"{description} {value}");
                     }
                 }
             }

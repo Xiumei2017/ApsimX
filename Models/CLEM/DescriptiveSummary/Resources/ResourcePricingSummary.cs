@@ -2,15 +2,15 @@ using Models.CLEM.Resources;
 using System.IO;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Resources;
 
 /// <summary>
-/// Descriptive summary provider for Resource Pricing (sub-resource)
+/// Represents a descriptive summary provider for resource pricing sub-resource components.
 /// </summary>
 public class ResourcePricingSummary : DescriptiveSummaryProviderBase<ResourcePricing>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="ResourcePricingSummary"/> class.
     /// </summary>
     public ResourcePricingSummary()
     {
@@ -62,11 +62,11 @@ public class ResourcePricingSummary : DescriptiveSummaryProviderBase<ResourcePri
             output += "only in whole packets ";
         else
             output += "in packets ";
-        output += $"{generator.DisplaySummaryValueSnippet(ModelTyped.PacketSize, warnZero: true)}";
+        output += $"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.PacketSize, warnZero: true)}";
 
         output += $" unit {((ModelTyped.PacketSize == 1) ? "" : "s")} in size";
         generator.AddBlockWithText(output);
 
-        generator.AddBlockWithText($"Each packet is worth {generator.DisplaySummaryValueSnippet(ModelTyped.PricePerPacket, warnZero: true)}.");
+        generator.AddBlockWithText($"Each packet is worth {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.PricePerPacket, warnZero: true)}.");
     }
 }

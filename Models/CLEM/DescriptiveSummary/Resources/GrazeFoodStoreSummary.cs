@@ -1,12 +1,12 @@
-﻿using Models.CLEM.Resources;
+using Models.CLEM.Resources;
 using Models.Core;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Resources;
 
 /// <summary>
-/// Descriptive summary provider for the GrazeFoodStore Resource
+/// Represents descriptive summary provider for the GrazeFoodStore Resource.
 /// </summary>
 public class GrazeFoodStoreSummary: DescriptiveSummaryProviderBase<GrazeFoodStore>
 {

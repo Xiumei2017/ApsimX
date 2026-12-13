@@ -1,12 +1,12 @@
-﻿using Models.CLEM.Activities;
+using Models.CLEM.Activities;
 using Models.CLEM.Reporting;
 using System;
 using System.Linq;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Reporting;
 
 /// <summary>
-/// Descriptive summary provider for Crop Activity Task
+/// Represents descriptive summary provider for Crop Activity Task.
 /// </summary>
 public class ReportActivitiesPerformedSummary : DescriptiveSummaryProviderBase<ReportActivitiesPerformed>
 {

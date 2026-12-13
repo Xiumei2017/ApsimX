@@ -1,3 +1,4 @@
+using Models.CLEM.Extras;
 using Models.CLEM.Groupings;
 using Models.CLEM.Interfaces;
 using Models.Core;
@@ -12,9 +13,10 @@ using System.Reflection;
 
 namespace Models.CLEM.Resources
 {
-    ///<summary>
-    /// Parent model of Labour Person models.
-    ///</summary>
+    /// <summary>
+    /// Represents the resource group that manages all <see cref="LabourType"/> instances representing people
+    /// providing labour available on the farm.
+    /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
     [PresenterName("UserInterface.Presenters.PropertyPresenter")]
@@ -24,22 +26,30 @@ namespace Models.CLEM.Resources
     [HelpUri(@"Content/Features/Resources/Labour/Labour.htm")]
     public class Labour : ResourceBaseWithTransactions, IValidatableObject, IHandlesActivityCompanionModels
     {
+        /// <summary>A link to the <c>CLEMEvents</c> component.</summary>
         [Link]
         private readonly CLEMEvents events = null;
 
-        private readonly List<string> warningsMultipleEntry = new();
-        private readonly List<string> warningsNotFound = new();
+        /// <summary>A list of warnings for multiple entries.</summary>
+        private readonly List<string> warningsMultipleEntry = [];
+        
+        /// <summary>A list of warnings for not found entries.</summary>
+        private readonly List<string> warningsNotFound = [];
+        
+        /// <summary>A relationship representing the adult equivalent value.</summary>
         private Relationship adultEquivalentRelationship = null;
+        
+        /// <summary>A list of labour availability.</summary>
         private LabourAvailabilityList availabilityList;
 
         /// <summary>
-        /// Labour types currently available.
+        /// Gets or sets the <see cref="LabourType"/> instances currently available.
         /// </summary>
         [JsonIgnore]
         public List<LabourType> Items { get; set; }
 
         /// <summary>
-        /// Use cohorts for all analysis or use individuals
+        /// Gets or sets a value specifying whether to use cohorts for all analysis or use individuals.
         /// </summary>
         [Description("Maintain cohorts")]
         [System.ComponentModel.DefaultValueAttribute(false)]
@@ -47,26 +57,27 @@ namespace Models.CLEM.Resources
         public bool UseCohorts { get; set; }
 
         /// <summary>
-        /// Allows individuals to age each month
+        /// Gets or sets a value specifying whether allows individuals to age.
         /// </summary>
         [Description("Allow individuals to age")]
         [Required]
         public bool AllowAgeing { get; set; }
 
         /// <summary>
-        /// Current pay rate value of individuals
+        /// A link to a <c href="LabourPricing">LabourPricing</c> component representing the current pay rate for
+        /// labour.
         /// </summary>
         [JsonIgnore]
         public LabourPricing PayList;
 
         /// <summary>
-        /// Determine if a price schedule has been provided for this individual
+        /// Gets a value indicating whether a price schedule has been provided.
         /// </summary>
-        /// <returns>boolean</returns>
+        /// <returns>True if a price schedule is available, otherwise false.</returns>
         public bool PricingAvailable { get { return (PayList != null); } }
 
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseResource</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseResource")]
@@ -76,29 +87,29 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// A method to calculate the total dietary intake by metric
+        /// Calculates the total dietary intake by metric.
         /// </summary>
-        /// <param name="metric">Metric to use</param>
-        /// <param name="includeHiredLabour">Include hired labour in calculations</param>
-        /// <param name="reportPerAE">Report result as per Adult Equivalent</param>
-        /// <returns>Amount eaten</returns>
+        /// <param name="metric">Metric to use.</param>
+        /// <param name="includeHiredLabour">A value specifying whether to include hired labour in calculations.</param>
+        /// <param name="reportPerAE">A value specifying whether to report result as per Adult Equivalent.</param>
+        /// <returns>Amount eaten.</returns>
         public double GetDietaryValue(string metric, bool includeHiredLabour, bool reportPerAE)
         {
             double value = 0;
             foreach (LabourType ind in Items.Where(a => includeHiredLabour | (a.IsHired == false)))
             {
-                value += ind.GetDietDetails(metric); // / (reportPerAE?ind.TotalAdultEquivalents:1);
+                value += ind.GetDietDetails(metric);
             }
             return value / (reportPerAE ? AdultEquivalents(includeHiredLabour) : 1);
         }
 
         /// <summary>
-        /// A method to calculate the total dietary intake by metric
+        /// Calculates the daily total dietary intake by metric.
         /// </summary>
-        /// <param name="metric">Metric to use</param>
-        /// <param name="includeHiredLabour">Include hired labour in calculations</param>
-        /// <param name="reportPerAE">Report result as per Adult Equivalent</param>
-        /// <returns>Amount eaten per day</returns>
+        /// <param name="metric">Metric to use.</param>
+        /// <param name="includeHiredLabour">A value specifying whether to include hired labour in calculations.</param>
+        /// <param name="reportPerAE">A value specifying whether to report result as per Adult Equivalent.</param>
+        /// <returns>Amount eaten per day.</returns>
         public double GetDailyDietaryValue(string metric, bool includeHiredLabour, bool reportPerAE)
         {
             //ToDo: check updates for time-steps less than monthy
@@ -111,8 +122,8 @@ namespace Models.CLEM.Resources
             return type switch
             {
                 "Relationship" => new LabelsForCompanionModels(
-                                        identifiers: new List<string>() { "Adult equivalent" },
-                                        measures: new List<string>()
+                                        identifiers: ["Adult equivalent"],
+                                        measures: []
                                         ),
                 _ => new LabelsForCompanionModels(),
             };
@@ -138,7 +149,7 @@ namespace Models.CLEM.Resources
 
         #endregion
 
-        /// <summary>An event handler to allow us to create labour list when simulation commences</summary>
+        /// <summary>An event handler responding to <c>Commencing</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("Commencing")]
@@ -147,7 +158,7 @@ namespace Models.CLEM.Resources
             // locate AE relationship
             adultEquivalentRelationship = Structure.FindChildren<Relationship>().FirstOrDefault(a => a.Identifier == "Adult equivalent");
 
-            Items = new List<LabourType>();
+            Items = [];
             foreach (LabourType labourChildModel in Structure.FindChildren<LabourType>())
             {
                 //IndividualAttribute att = new() { StoredValue = labourChildModel.Name };
@@ -174,12 +185,10 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>
-        /// Create a full clone of a child labour type
-        /// </summary>
-        /// <param name="labourType">The labour type to use</param>
-        /// <param name="individualIndex">Optional individual index to specify multiple individual</param>
-        /// <returns></returns>
+        /// <summary>Provides a clone of a child labour type.</summary>
+        /// <param name="labourType">The labour type to use.</param>
+        /// <param name="individualIndex">Optional individual index to specify multiple individual.</param>
+        /// <returns>The <see cref="LabourType"/> value.</returns>
         private LabourType CreateNewLabour(LabourType labourType, int? individualIndex = null)
         {
             IndividualAttribute att = new() { StoredValue = labourType.Name };
@@ -196,9 +205,9 @@ namespace Models.CLEM.Resources
             return newLabourType;
         }
 
-        /// <summary>
-        /// Overrides the base class method to allow for clean up
-        /// </summary>
+        /// <summary>An event handler responding to <c>Completed</c> for handling the event.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("Completed")]
         private new void OnSimulationCompleted(object sender, EventArgs e)
         {
@@ -211,7 +220,7 @@ namespace Models.CLEM.Resources
             Items = null;
         }
 
-        /// <summary>An event handler to allow us to check if labour availability is available.</summary>
+        /// <summary>An event handler responding to <c>CLEMStartOfTimeStep</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMStartOfTimeStep")]
@@ -219,6 +228,7 @@ namespace Models.CLEM.Resources
         {
             foreach (LabourType item in Items)
             {
+                // ToDo: refactor aging now that age is tracked in days for custom time steps.
                 //if (AllowAgeing)
                 //{
                 //    if (adultEquivalentRelationship != null)
@@ -238,11 +248,10 @@ namespace Models.CLEM.Resources
                     item.LastActivityRequestID[i] = new Guid();
                 }
             }
-
             // A LabourActivityPayHired may take place after this in CLEMStartOfTimeStep to limit availability
         }
 
-        /// <summary>An event handler to update availability for the timestep.</summary>
+        /// <summary>An event handler responding to <c>CLEMUpdateLabourAvailability</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMUpdateLabourAvailability")]
@@ -255,9 +264,11 @@ namespace Models.CLEM.Resources
             }
         }
 
+        /// <summary>Undertakes the checking and assigning of labour availability.</summary>
+        /// <param name="labour">The labour type to consider.</param>
         private void CheckAssignLabourAvailability(LabourType labour)
         {
-            List<LabourType> checkList = new List<LabourType>() { labour };
+            List<LabourType> checkList = [labour];
             if (labour.LabourAvailability != null)
             {
                 // check labour availability still ok
@@ -291,12 +302,14 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>Age individuals</summary>
+        /// <summary>An event handler responding to <c>CLEMAgeResources</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMAgeResources")]
         private void ONCLEMAgeResources(object sender, EventArgs e)
         {
+            // ToDo: refactor aging now that age is tracked in days for custom time steps.
+
             if (AllowAgeing)
             {
                 foreach (LabourType item in Items)
@@ -312,9 +325,10 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Calculate the AE of an individual based on provided relationship
+        /// Determines the Adult Equivalent (AE) of an individual based on the provided relationship.
         /// </summary>
-        /// <returns>value</returns>
+        /// <param name="ageInMonths">The age in months.</param>
+        /// <returns>Adult equivalent.</returns>
         public double? CalculateAE(double ageInMonths)
         {
             if (adultEquivalentRelationship != null)
@@ -325,19 +339,21 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Calculate the number of Adult Equivalents on the farm
+        /// Provides the number of Adult Equivalents on the farm.
         /// </summary>
-        /// <param name="includeHired">Include hired labour in the calculation</param>
-        /// <returns></returns>
+        /// <param name="includeHired">Include hired labour in the calculation.</param>
+        /// <returns>The total Adult Equivalents.</returns>
         public double AdultEquivalents(bool includeHired)
         {
             return Items.Where(p => !p.IsHired | includeHired).Sum(p => p.AdultEquivalent * Convert.ToDouble(p.Individuals, System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>
-        /// Get value of a specific individual
+        /// Determines the current pay rate of a specific individual.
         /// </summary>
-        /// <returns>value</returns>
+        /// <param name="ind">The individual.</param>
+        /// <param name="reportWarningIfNoPrice">A value indicating whether to report a warning if no price is found.</param>
+        /// <returns>The pay rate.</returns>
         public double PayRate(LabourType ind, bool reportWarningIfNoPrice = false)
         {
             if (PricingAvailable)
@@ -366,9 +382,12 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Get value of a specific individual with special requirements check (e.g. breeding sire or draught purchase)
+        /// Determines the pay rate of a specific individual based on the value of a <c href="LabourType"/> property.
         /// </summary>
-        /// <returns>value</returns>
+        /// <param name="ind">The ind.</param>
+        /// <param name="property">The <c href="PropertyInfo"/> object for the property.</param>
+        /// <param name="value">The value to filter.</param>
+        /// <returns>The pay rate.</returns>
         public double PayRate(LabourType ind, PropertyInfo property, string value)
         {
             double price = 0;
@@ -389,15 +408,15 @@ namespace Models.CLEM.Resources
                     // check that pricing item meets the specified criteria.
                     var items = Structure.FindChildren<FilterByProperty>(relativeTo: priceGroup)
                         .Where(f => priceGroup.GetProperty(f.PropertyOfIndividual).First() == property)
-                        .Where(f => f.Value.ToString().ToUpper() == value.ToUpper());
+                        .Where(f => f.Value.ToString().Equals(value, StringComparison.CurrentCultureIgnoreCase));
 
                     var suitableFilters = Structure.FindChildren<FilterByProperty>(relativeTo: priceGroup)
                         .Where(a => (priceGroup.GetProperty(a.PropertyOfIndividual).First() == property) &
                         (
-                            (a.Operator == System.Linq.Expressions.ExpressionType.Equal && a.Value.ToString().ToUpper() == value.ToUpper()) |
-                            (a.Operator == System.Linq.Expressions.ExpressionType.NotEqual && a.Value.ToString().ToUpper() != value.ToUpper()) |
-                            (a.Operator == System.Linq.Expressions.ExpressionType.IsTrue && value.ToUpper() == "TRUE") |
-                            (a.Operator == System.Linq.Expressions.ExpressionType.IsFalse && value.ToUpper() == "FALSE")
+                            (a.Operator == System.Linq.Expressions.ExpressionType.Equal && a.Value.ToString().Equals(value, StringComparison.CurrentCultureIgnoreCase)) |
+                            (a.Operator == System.Linq.Expressions.ExpressionType.NotEqual && !a.Value.ToString().Equals(value, StringComparison.CurrentCultureIgnoreCase)) |
+                            (a.Operator == System.Linq.Expressions.ExpressionType.IsTrue && value.Equals("TRUE", StringComparison.CurrentCultureIgnoreCase)) |
+                            (a.Operator == System.Linq.Expressions.ExpressionType.IsFalse && value.Equals("FALSE", StringComparison.CurrentCultureIgnoreCase))
                         )
                         ).Any();
 
@@ -413,7 +432,7 @@ namespace Models.CLEM.Resources
                             if (!warningsMultipleEntry.Contains(criteria))
                             {
                                 warningsMultipleEntry.Add(criteria);
-                                Summary.WriteMessage(this, $"Multiple specific pay rate entries were found where [{property}]{(value.ToUpper() != "TRUE" ? " = [" + value + "]." : ".")}\r\nOnly the first entry will be used. Pay [{matchCriteria.Value.ToString("#,##0.##")}].", MessageType.Warning);
+                                Summary.WriteMessage(this, $"Multiple specific pay rate entries were found where [{property}]{(!value.Equals("TRUE", StringComparison.CurrentCultureIgnoreCase) ? " = [" + value + "]." : ".")}\r\nOnly the first entry will be used. Pay [{matchCriteria.Value:#,##0.##}].", MessageType.Warning);
                             }
                         }
                     }
@@ -422,7 +441,7 @@ namespace Models.CLEM.Resources
                 if (matchCriteria == null)
                 {
                     // report specific criteria not found in price list
-                    string warningString = $"No [Pay] rate entry was found meeting the required criteria [{property.Name}]{(value.ToUpper() != "TRUE" ? " = [" + value + "]." : ".")}";
+                    string warningString = $"No [Pay] rate entry was found meeting the required criteria [{property.Name}]{(!value.Equals("TRUE", StringComparison.CurrentCultureIgnoreCase) ? " = [" + value + "]." : ".")}";
 
                     if (matchIndividual != null)
                     {
@@ -448,10 +467,10 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Return the availability for individual in labour list
+        /// Provides the current availability for an individual in the labour list.
         /// </summary>
-        /// <param name="index"></param>
-        /// <returns></returns>
+        /// <param name="index">The index.</param>
+        /// <returns>The days available.</returns>
         public double GetAvailabilityForEntry(int index)
         {
             if (index < Items.Count)
@@ -465,3 +484,6 @@ namespace Models.CLEM.Resources
         }
     }
 }
+
+
+

@@ -1,4 +1,4 @@
-﻿using BruTile.Wms;
+using BruTile.Wms;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Models.CLEM.Groupings;
 using Models.Core;
@@ -9,15 +9,15 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Labour Group linked filter
+/// Represents descriptive summary provider for the Labour Group linked filter.
 /// </summary>
 public class LabourGroupLinkedSummary : GroupSummaryBase<LabourGroupLinked>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="LabourGroupLinkedSummary"/> class with the specified parameters.
     /// </summary>
     public LabourGroupLinkedSummary()
     {
@@ -30,17 +30,17 @@ public class LabourGroupLinkedSummary : GroupSummaryBase<LabourGroupLinked>
         var zone = ModelTyped.Structure.FindParent<Zone>(recurse: true);
         var foundGroup = ModelTyped.Structure.FindChildren<RuminantGroup>(relativeTo: zone, recurse: true).Where(a => a.Enabled).Cast<Model>().Where(a => $"{a.Parent.Name}.{a.Name}" == ModelTyped.ExistingGroupName).FirstOrDefault() as RuminantGroup;
        
-        ChildComponentGroup childC = new ChildComponentGroup()
+        ChildComponentGroup childC = new()
         {
             Id = "linked",
-            Missing = $"Linked LabourGroup {generator.DisplaySummaryValueSnippet(ModelTyped.ExistingGroupName, errorNotSet: true, errorString: "Not specified")} not found",
-            SelectedModels = new List<IModel>(),
+            Missing = $"Linked LabourGroup {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(ModelTyped.ExistingGroupName, errorNotSet: true, errorString: "Not specified")} not found",
+            SelectedModels = [],
             Introduction = "Linked to:"
         };
         
         if (foundGroup is not null)
         {
-            childC.SelectedModels = new List<IModel>() { foundGroup };
+            childC.SelectedModels = [foundGroup];
         }
         return [childC];
     }

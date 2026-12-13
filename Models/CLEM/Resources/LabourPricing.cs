@@ -1,4 +1,4 @@
-﻿using APSIM.Core;
+using APSIM.Core;
 using Models.CLEM.Groupings;
 using Models.Core;
 using Models.Core.Attributes;
@@ -10,7 +10,7 @@ using System.Linq;
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// User entry of Labour prices
+    /// Represents all labour pricing provided.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyMultiModelView")]
@@ -28,11 +28,11 @@ namespace Models.CLEM.Resources
         {
             if (!Structure.FindChildren<LabourPriceGroup>(relativeTo: this).Any())
             {
-                yield return new ValidationResult($"No [LabourPriceGroups] have been provided for [r={Name}].\r\nAdd [LabourPriceGroups] to include labour pricing.", new string[] { "Labour pricing" });
+                yield return new ValidationResult($"No [LabourPriceGroups] have been provided for [r={Name}].\r\nAdd [LabourPriceGroups] to include labour pricing.", ["Labour pricing"]);
             }
-            else if (Structure.FindChildren<LabourPriceGroup>(relativeTo: this).Count(a => a.Value == 0) > 0)
+            else if (Structure.FindChildren<LabourPriceGroup>(relativeTo: this).Any(a => a.Value == 0))
             {
-                yield return new ValidationResult($"No price [Value] has been set for some of the [LabourPriceGroup] in [r={Name}]\r\nThese will not result in price calculations and can be deleted.", new string[] { "Labour pricing" });
+                yield return new ValidationResult($"No price [Value] has been set for some of the [LabourPriceGroup] in [r={Name}]\r\nThese will not result in price calculations and can be deleted.", ["Labour pricing"]);
             }
         }
 

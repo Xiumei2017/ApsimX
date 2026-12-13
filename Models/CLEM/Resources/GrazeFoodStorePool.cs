@@ -1,6 +1,7 @@
-﻿using APSIM.Numerics;
+using APSIM.Numerics;
 using BruTile;
 using Models.CLEM.Interfaces;
+using Models.PMF.Phen;
 using NetTopologySuite.Mathematics;
 using Newtonsoft.Json;
 using System;
@@ -11,12 +12,13 @@ using System.ServiceModel.Channels;
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// A pasture pool of given age as used by CLEM pasture
+    /// Represents a pasture pool of given age as used by CLEM pasture.
     /// </summary>
     [Serializable]
     public class GrazeFoodStorePool : IGrazeIntakePool
     {
-        private IGrazeFoodStoreType grazeStore;
+        /// <summary>The graze store value.</summary>
+        private readonly GrazeFoodStoreType grazeStore;
 
         /// <inheritdoc/>
         public FeedType TypeOfFeed { get; set; } = FeedType.PastureTropical;
@@ -30,6 +32,7 @@ namespace Models.CLEM.Resources
         /// <inheritdoc/>
         public double FatPercent { get; set; }
 
+        /// <summary>The nitrogen percent value.</summary>
         private double nitrogenPercent = 0;
 
         /// <inheritdoc/>
@@ -50,10 +53,11 @@ namespace Models.CLEM.Resources
         public double CrudeProteinPercent { get; set; }
 
         /// <summary>
-        /// Style of providing the dry matter digestibility of pasture
+        /// Gets or sets a value specifying the style of providing the dry matter digestibility of pasture.
         /// </summary>
         public DryMatterDigestibilityStyle DMDStyle { get; set; }
 
+        /// <summary>The dry matter digestibility value.</summary>
         private double dmd = 0;
 
         /// <inheritdoc/>
@@ -94,36 +98,47 @@ namespace Models.CLEM.Resources
         public double GutFill { get; set; }
 
         /// <summary>
-        /// Age of pool in months
+        /// Gets or sets the age of pool in days.
         /// </summary>
         [JsonIgnore]
-        public int Age { get; set; }
+        public int AgeInDays { get; set; }
 
         /// <summary>
-        /// Date the growth was added to pools
+        /// Gets or sets the age of pool in months.
         /// </summary>
         [JsonIgnore]
-        public DateTime GrowthDate { get; set; } = new DateTime();
+        public int AgeInMonths { get; set; }
 
         /// <summary>
-        /// Amount to set at start (kg)
+        /// Gets the date the growth was added to pool.
+        /// </summary>
+        [JsonIgnore]
+        public DateTime GrowthDate { get; private set; } = new DateTime();
+
+        /// <summary>
+        /// Gets or sets the amount to set at start (kg).
         /// </summary>
         public double StartingAmount { get; set; }
 
         /// <summary>
-        /// Amount detached in this time step (kg)
+        /// Gets or sets the amount detached in this time step (kg).
         /// </summary>
         public double Detached { get; set; }
 
         /// <summary>
-        /// Amount consumed in this time step (kg)
+        /// Gets or sets the amount consumed in this time step (kg).
         /// </summary>
         public double Consumed { get; set; }
 
         /// <summary>
-        /// Amount of growth in this time step (kg)
+        /// Gets a value indicating whether this is a growth time step.
         /// </summary>
-        public double Growth => (Age == 0) ? Amount : 0; // { get; set; }
+        public bool IsGrowthThisTimeStep { get; private set; }
+
+        /// <summary>
+        /// Gets or sets the amount of growth in this time step (kg).
+        /// </summary>
+        public double Growth => (IsGrowthThisTimeStep) ? Amount : 0;
 
         /// <inheritdoc/>
         public string Name { get; set; }
@@ -132,17 +147,18 @@ namespace Models.CLEM.Resources
         public string Units { get; private set; } = "kg";
 
         /// <inheritdoc/>
-        public ResourcePricing Price(PurchaseOrSalePricingStyleType priceStyle)
+        public static ResourcePricing Price(PurchaseOrSalePricingStyleType _)
         {
             return null;
         }
 
         /// <inheritdoc/>
-        public double? Value
+        public static double? Value
         {
             get { return null; }
         }
 
+        /// <summary>The amount value.</summary>
         private double amount = 0;
 
         /// <inheritdoc/>
@@ -150,26 +166,84 @@ namespace Models.CLEM.Resources
 
         /// <inheritdoc/>
         public double AmountAvailable => amount - AmountPending;
+
         /// <inheritdoc/>
         public double AmountPending { get; private set; } = 0;
+
         /// <inheritdoc/>
         public double AmountInitialPending { get; private set; }
 
         /// <summary>
-        /// Constructor
+        /// Initialises a new instance of the <see cref="GrazeFoodStorePool"/> class with temporary pools (e.g. for
+        /// grazing) where no store reference or age is required.
         /// </summary>
-        /// <param name="startingAmount">Initial amount of biomass in the pool (kg)</param>
-        /// <param name="store"></param>
-        /// <param name="age">Age of pool (in months) when created</param>
-        public GrazeFoodStorePool(double startingAmount, GrazeFoodStoreType store = null, int age = 0)
+        /// <param name="startingAmount">Initial amount of biomass in the pool (kg).</param>
+        /// <param name="store">Reference to the GrazeFoodStoreType that owns this pool.</param>
+        public GrazeFoodStorePool(double startingAmount, GrazeFoodStoreType store = null)
         {
+            if (store is not null)
+                grazeStore = store;
             amount = startingAmount;
-            Age = age;
-            grazeStore = store;
         }
 
         /// <summary>
-        /// Reset timestep stores
+        /// Initialises a new instance of the <see cref="GrazeFoodStorePool"/> class with the specified parameters.
+        /// </summary>
+        /// <param name="startingAmount">Initial amount of biomass in the pool (kg).</param>
+        /// <param name="store">Reference to the GrazeFoodStoreType that owns this pool.</param>
+        /// <param name="growthDate">Date the growth was added to pool.</param>
+        /// <param name="currentDate">Current date of the simulation.</param>
+        public GrazeFoodStorePool(double startingAmount, GrazeFoodStoreType store, DateTime growthDate, DateTime currentDate)
+        {
+            if (growthDate > currentDate)
+                throw new ArgumentException($"Growth date {growthDate:d} cannot be after current date {currentDate:d} during initialisation pools in [{store.NameWithParent}]");
+
+            amount = startingAmount;
+            grazeStore = store;
+
+            UpdateAge(growthDate, currentDate);
+        }
+
+        /// <summary>
+        /// Updates the age of the pool based on the growth date and current date. This method calculates the age in days and months and determines if this is a growth time step.
+        /// </summary>
+        /// <param name="growthDate">
+        /// Date the growth was added to the pool (will be first day of time step in update pasture).
+        /// </param>
+        /// <param name="currentDate">Current date of the simulation.</param>
+        public void UpdateAge(DateTime growthDate, DateTime currentDate)
+        {
+            GrowthDate = growthDate;
+            IsGrowthThisTimeStep = growthDate == currentDate;
+
+            AgeInDays = (int)(currentDate - GrowthDate).TotalDays;
+            AgeInMonths = CalculateMonthsDifference(GrowthDate, currentDate);
+        }
+
+        /// <summary>Calculates the difference in months between two dates.</summary>
+        /// <param name="startDate">The startDate.</param>
+        /// <param name="endDate">The endDate.</param>
+        /// <returns>Number of months.</returns>
+        private static int CalculateMonthsDifference(DateTime startDate, DateTime endDate)
+        {
+            if (startDate > endDate)
+            {
+                throw new ArgumentOutOfRangeException(nameof(startDate), "The start date must be before the end date.");
+            }
+
+            endDate = endDate.AddDays(1);
+            int months = (endDate.Year - startDate.Year) * 12 + endDate.Month - startDate.Month;
+
+            if (endDate.Day < startDate.Day)
+            {
+                months--;
+            }
+
+            return months;
+        }
+
+        /// <summary>
+        /// Resets the time step stores.
         /// </summary>
         public void Reset()
         {
@@ -186,10 +260,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Add another pool arranging quality mixing This style is used when a pool needs to be added to the current
-        /// pool This occurs when no detachment and decay (values of zero) are included in the GrazeFoodStore parameters
+        /// Adds another pool arranging quality mixing. This style is used when a pool needs to be added to the current
+        /// pool.
         /// </summary>
-        /// <param name="pool">GrazeFoodStorePool to add to this pool</param>
+        /// <remarks>
+        /// This occurs when no detachment and decay (values of zero) are included in the GrazeFoodStore parameters.
+        /// </remarks>
+        /// <param name="pool">GrazeFoodStorePool to add to this pool.</param>
         public void Add(GrazeFoodStorePool pool)
         {
             if (pool.Amount <= 0) return;
@@ -197,7 +274,7 @@ namespace Models.CLEM.Resources
             // adjust DMD and N% based on incoming if needed
             if (DryMatterDigestibility != pool.DryMatterDigestibility || NitrogenPercent != pool.NitrogenPercent)
             {
-                //TODO: run calculation passed others.
+                //amount weighted average
                 DryMatterDigestibility = ((DryMatterDigestibility * Amount) + (pool.DryMatterDigestibility * pool.Amount)) / (Amount + pool.Amount);
                 NitrogenPercent = ((NitrogenPercent * Amount) + (pool.NitrogenPercent * pool.Amount)) / (Amount + pool.Amount);
             }
@@ -205,9 +282,9 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Remove an amout from the pool
+        /// Removes an amount from the pool.
         /// </summary>
-        /// <param name="removeAmount">Amount taken</param>
+        /// <param name="removeAmount">Amount taken.</param>
         public void Remove(double removeAmount)
         {
             // TODO: do when need to consider burning separate to grazing in reporting or is it all consumed
@@ -217,36 +294,35 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Reduce the pending amount in the pool
+        /// Reduces the pending amount in the pool.
         /// </summary>
-        /// <param name="amountReturned">Amount to reduce from pending (total for time step)</param>
+        /// <param name="amountReturned">Amount to reduce from pending (total for time step).</param>
         public void ReducePending(double amountReturned)
         {
             AmountPending -= Math.Min(AmountPending, amountReturned);
         }
 
         /// <summary>
-        /// Detatch a proportion of the pool
+        /// Detaches a proportion of the pool.
         /// </summary>
-        /// <param name="proportion">Proportion of the pool to detach</param>
+        /// <param name="proportion">Proportion of the pool to detach.</param>
         /// <returns>
-        /// The amount detached from the pool (kg)
+        /// The amount detached from the pool (kg).
         /// </returns>
         public double Detach(double proportion)
         {
             double removeAmount = AmountAvailable * proportion;
-            AmountPending *= proportion;
+            // TODO: does pending also detach? AmountPending *= proportion;
             Detached += removeAmount;
             amount -= removeAmount;
             return removeAmount;
         }
 
         /// <summary>
-        /// Consume a specified amount of the pool (cattle, fire, cut and carry) removing from the pool and adjusting
-        /// pending if required
+        /// Consumes a specified amount of the pool (cattle, fire, cut and carry) removing from the pool and adjusting pending if required.
         /// </summary>
-        /// <param name="amount">Amount of the pool consumed</param>
-        /// <param name="reducePending">Reduce pending</param>
+        /// <param name="amount">Amount of the pool consumed.</param>
+        /// <param name="reducePending">Reduce pending.</param>
         public void Consume(double amount, bool reducePending = true)
         {
             double removeAmount = Math.Min(amount, Amount);
@@ -259,7 +335,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Consume the pending amount
+        /// Consumes the pending amount.
         /// </summary>
         public void ConsumePending()
         {
@@ -277,9 +353,9 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Used to set the amount in the pool at the start of simulation
+        /// Sets the amount in the pool at the start of simulation.
         /// </summary>
-        /// <param name="amount">Amount in the pool</param>
+        /// <param name="amount">The amount to set.</param>
         public void InitialBiomassSet(double amount)
         {
             this.amount = amount;

@@ -1,5 +1,7 @@
-﻿using APSIM.Numerics;
+using APSIM.Numerics;
 using DocumentFormat.OpenXml.Drawing.Charts;
+using MathNet.Numerics.Distributions;
+using Models.CLEM.Extras;
 using Models.CLEM.Interfaces;
 using Models.CLEM.Resources;
 using Models.Core;
@@ -14,17 +16,13 @@ using System.Linq;
 
 namespace Models.CLEM.Activities
 {
-    /// <summary>Ruminant growth activity (PF, Protein and Fat version)</summary>
     /// <summary>
-    /// This class represents the CLEM activity responsible for determining potential intake from the quality of all
-    /// food eaten, and providing energy and protein for all needs (e.g. wool production, pregnancy, lactation and
-    /// growth).
-    /// </summary>
-    /// <summary>
-    /// Full documentation and equations required for this component are available in Dougherty et al, 2025 (in prep).
+    /// Determines the intake, growth, and aging of ruminants by tracking stored of protein and fat.
     /// </summary>
     /// <remarks>
-    /// Ruminant death activity controls mortality, while the Breed activity is responsible for conception and births.
+    /// This version represent ruminant growth by tracking protein and fat stores which determine energy and
+    /// protein relations and changing independently. This functionaility is provided by the latest research and
+    /// equations from Dougherty et al, 2025 (in prep) and the SCA equations (Freer et al, 2012, ausFarm).
     /// </remarks>
     /// <authors>
     /// Summary and implementation of best methods in predicting ruminant growth based on Frier 2012 (AusFarm) and
@@ -51,13 +49,18 @@ namespace Models.CLEM.Activities
         SingleInstance = true)]
     public class RuminantActivityGrowPF : CLEMRuminantActivityBase, IValidatableObject, IRuminantActivityGrow
     {
+        /// <summary>Represents the <c>events</c> value.</summary>
         [Link(IsOptional = true)]
         private readonly CLEMEvents events = null;
+        
+        /// <summary>Cached value used for manure store.</summary>
         private ProductStoreTypeManure manureStore;
+        
+        /// <summary>Provides the <c>milkProvided</c> operation.</summary>
         private readonly FoodResourceStore milkProvided = new (new FoodResourcePacket() { TypeOfFeed = FeedType.Milk, RumenDegradableProteinPercent = 0, GutFill = 0.04 });
 
         /// <summary>
-        /// Switch to perform unfed test and reporting.
+        /// Gets or sets a value specifying whether report if animals are unfed.
         /// </summary>
         [Description("Perform unfed individuals warning")]
         public bool ReportUnfed { get; set; } = false;
@@ -75,12 +78,12 @@ namespace Models.CLEM.Activities
         // ========================================================================================================================
 
         /// <summary>
-        /// Perform Activity with partial resources available.
+        /// Gets or sets a value specifying a value to indicate what action is taken when partial resources are available.
         /// </summary>
         [JsonIgnore]
         public new OnPartialResourcesAvailableActionTypes OnPartialResourcesAvailableAction { get; set; }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseActivity</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseActivity")]
@@ -90,7 +93,7 @@ namespace Models.CLEM.Activities
             manureStore = Resources.FindResourceType<ProductStore, ProductStoreTypeManure>(this, "Manure", OnMissingResourceActionTypes.Ignore, OnMissingResourceActionTypes.Ignore);
         }
 
-        /// <summary>Function to handle last of pregnancy in the time step before births occur</summary>
+        /// <summary>An event handler responding to <c>CLEMAnimalBeforeBreeding</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMAnimalBeforeBreeding")]
@@ -100,23 +103,19 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to calculate pregnancy energy for the time step (MJ/day) to ensure done before births in
-        /// CLEMAnimalBreeding.
+        /// Determines the energy required for pregnancy energy (MJ/day).
         /// </summary>
-        /// <param name="herd">Enumerable of individuals to consider</param>
-        public void CalculateHerdPregnancyEnergy(IEnumerable<Ruminant> herd)
+        /// <param name="herd">Enumerable of individuals to consider.</param>
+        public static void CalculateHerdPregnancyEnergy(IEnumerable<Ruminant> herd)
         {
             foreach (RuminantFemale female in herd.OfType<RuminantFemale>().Where(a => a.IsMature))
             {
-                // 0 returned if not pregnant and Energy.Fetus is reset here rather than in Energy.Reset as this needs to be available for energy use later this time step after potential intake resets all stores.
+                // 0 set if not pregnant and Energy.Fetus is reset here rather than in Energy.Reset as this needs to be available for energy use later this time step after potential intake resets all stores.
                 female.Energy.ForFetus = CalculatePregnancyEnergy(female);// Now returns E in MJ/Day so no need for * ((double)female.DaysPregnantInTimeStep/ events.Interval);
             }
         }
 
-        /// <summary>
-        /// Function to naturally wean individuals on CLEMAnimalBreeding so will beat wean activity on
-        /// CLEMAnimalBreeding.
-        /// </summary>
+        /// <summary>An event handler responding to <c>CLEMAnimalBreeding</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMAnimalBreeding")]
@@ -144,15 +143,12 @@ namespace Models.CLEM.Activities
                 }
 
                 ind.Wean(true, "Natural", weanDate);
-                // report wean. If mother has died create temp female with the mother's ID for reporting only
                 ind.Parameters.Details.OnConceptionStatusChanged(new Reporting.ConceptionStatusChangedEventArgs(Reporting.ConceptionStatus.Weaned, ind.Mother ?? new RuminantFemale(ind.MotherID), weanDate, ind));
             }
         }
 
-        /// <summary>
-        /// Function to determine all individuals potential intake and suckling intake after milk consumption from
-        /// mother.
-        /// </summary>
+
+        /// <summary>An event handler responding to <c>CLEMPotentialIntake</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMPotentialIntake")]
@@ -162,9 +158,9 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to calculate potential intake for the entire herd for the time step.
+        /// Provides detemine potential intake for each individual in the herd for the time step.
         /// </summary>
-        /// <param name="herd">Enumerable of individuals to consider</param>
+        /// <param name="herd">Enumerable of individuals to consider.</param>
         public static void CalculateHerdPotentialIntake(IEnumerable<Ruminant> herd)
         {
             foreach (var ruminant in herd.Where(a => a.IsSuckling == false))
@@ -181,9 +177,9 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to calculate potential intake for an individual for the time step.
+        /// Provides determine potential intake for an individual in the time step.
         /// </summary>
-        /// <param name="ind">Individual ruminant to consider</param>
+        /// <param name="ind">Individual ruminant to consider.</param>
         public static void PotentialIntake(Ruminant ind)
         {
             ind.Intake.SolidsDaily.Reset();
@@ -200,8 +196,7 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to calculate an individual's potential intake for the time step scaling for condition, young age, and
-        /// lactation.
+        /// Provides determine the potential intake for an individual in the time step scaling for condition, young age, and lactation.
         /// </summary>
         /// <param name="ind">Individual for which potential intake is determined.</param>
         public static void CalculatePotentialIntake(Ruminant ind)
@@ -211,7 +206,7 @@ namespace Models.CLEM.Activities
             // Equation 3 ==================================================
             // We do not allow condition factor for unweaned individuals (differs to Stock on conceptual standpoint).
             double cf = 1.0;
-            if (ind.IsWeaned && ind.Parameters.GrowPF_CI.RelativeConditionEffect_CI20 > 1 && ind.Weight.RelativeCondition > 1)
+            if (ind.IsWeaned && ind.Parameters.GrowPF_CI.RelativeConditionEffect_CI20 > 1 && ind.Weight.RelativeCondition > 1 && ind.Weight.RelativeSize > 0.9)
             {
                 cf = 0;
                 if (ind.Weight.RelativeCondition < ind.Parameters.GrowPF_CI.RelativeConditionEffect_CI20)
@@ -227,7 +222,6 @@ namespace Models.CLEM.Activities
                 // expected milk and mother's milk production has been determined in CalculateLactationEnergy of the mother before getting here.
                 double predictedMilkEnergy = Math.Min(ind.Energy.MilkDaily.Expected, ind.Mother.Milk.ProductionRate / ind.Mother.NumberOfSucklings);
                 yf = (1 - (predictedMilkEnergy / (ind.Energy.MilkDaily.Expected))) / (1 + Math.Exp(-ind.Parameters.GrowPF_CI.RumenDevelopmentCurvature_CI3 *(ind.AgeInDays + (ind.DaysInTimeStep / 2.0) - ind.Parameters.GrowPF_CI.RumenDevelopmentAge_CI4)));
-                // ToDo: reduce if only unweaned for proportion of time-step.
             }
 
             // Equations 5-7  ==================================================  Temperature factor. NOT INCLUDED
@@ -285,7 +279,7 @@ namespace Models.CLEM.Activities
             ind.Intake.SolidsDaily.Expected = ind.Intake.SolidsDaily.MaximumExpected * cf * yf * tf * lf;
         }
 
-        /// <summary>Function to calculate growth of herd for the time-step</summary>
+        /// <summary>An event handler responding to <c>CLEMAnimalWeightGain</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMAnimalWeightGain")]
@@ -295,9 +289,10 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to calculate weight gain for the entire herd for the time step.
+        /// Provides determine the weight gain for all individuals for the time step.
         /// </summary>
-        /// <param name="herd">Enumerable of individuals to consider</param>
+        /// <param name="herd">Enumerable of individuals to consider.</param>
+        /// <returns>The resulting value.</returns>
         public ActivityStatus CalculateHerdWeightGain(IEnumerable<Ruminant> herd)
         {
             ActivityStatus status = ActivityStatus.NotNeeded;
@@ -325,6 +320,9 @@ namespace Models.CLEM.Activities
             return status;
         }
 
+        /// <summary>Provides determine the weight gain for an individual.</summary>
+        /// <param name="ind">The individual ruminant to consider.</param>
+        /// <param name="lactating">A valuie specifying whether lactating.</param>
         private void AnimalWeightGain(Ruminant ind, bool lactating = false)
         {
             // Adjusting potential intake for digestibility of fodder is now done in RuminantIntake along with concentrates and fodder.
@@ -333,11 +331,8 @@ namespace Models.CLEM.Activities
             CalculateEnergy(ind);
         }
 
-        /// <summary>
-        /// Calculate growth efficiency based on lactation
-        /// </summary>
-        /// <param name="ind"></param>
-        /// <returns></returns>
+        /// <summary>Provides determine growth efficiency including lactation effects.</summary>
+        /// <param name="ind">The individual ruminant to consider.</param>
         private static void CalculateGrowthEfficiency(Ruminant ind)
         {
             // eq 36
@@ -366,10 +361,10 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Function to calculate energy from intake and subsequent growth.
+        /// Provides determine energy relations and provide growth for an individual.
         /// </summary>
         /// <remarks>
-        /// All energy calculations are per day and multiplied at end to give weight gain for time-step (e.g. monthly).
+        /// All energy calculations are per day and multiplied at end to give weight gain for time step (e.g. monthly).
         /// </remarks>
         /// <param name="ind">Individual ruminant for calculation.</param>
         public void CalculateEnergy(Ruminant ind)
@@ -446,7 +441,7 @@ namespace Models.CLEM.Activities
             double DPLSMilk = milkStore?.CrudeProtein??0 * 0.92;
 
             // Equation 103   ================================================== efficiency of using DPLS
-            ind.Intake.kDPLS = (ind.IsWeaned)? ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2: ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2 / (1 + ((ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2 / ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromMilk_CG3) -1)*(DPLSMilk / ind.Intake.DPLS) ); //EQn 103
+            ind.Intake.KDPLS = (ind.IsWeaned)? ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2: ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2 / (1 + ((ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromFeed_CG2 / ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseFromMilk_CG3) -1)*(DPLSMilk / ind.Intake.DPLS) ); //EQn 103
 
             // Wool production
             CalculateWool(ind, daysInTimeStep);
@@ -463,12 +458,18 @@ namespace Models.CLEM.Activities
 
             // determine if body protein is below expected for age to adjust protein content of gain for recovery of protein
             ind.Weight.Protein.Normal = ind.Weight.Protein.MassAtSRW * Math.Min(1.0, relativeSizeForWeightGainPurposes);
-            ind.Weight.Protein.NormalShortfall = Math.Max(0, ind.Weight.Protein.Normal - ind.Weight.Protein.Amount);
+            ind.Weight.Protein.NormalShortfallTimeStep = Math.Max(0, ind.Weight.Protein.Normal - ind.Weight.Protein.Amount);
+            ind.Weight.Protein.NormalShortfall = ind.Weight.Protein.NormalShortfallTimeStep / daysInTimeStep;
+            if (ind.IsSucklingWithMother)
+            {
+                ind.Weight.Protein.NormalShortfallTimeStep = double.PositiveInfinity;
+                ind.Weight.Protein.NormalShortfall = double.PositiveInfinity;
+            }
 
             // Equation 102, 104 & 105   =======================================
             // Equation 102 - PG1 and PG2 protein available from diet after accounting for maintenance and conceptus and milk
             // rewritten 102 to be algebraically simple. UsableDPSL = (kdpls * dpls) and wool adjusted.  
-            double proteinAvailableForGainFromIntake = ind.Intake.UsableDPLS - ind.Weight.Protein.BeforeGrowth - (ind.Intake.kDPLS * ind.Weight.Protein.ForWool / ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseForWool_CG1);
+            double proteinAvailableForGainFromIntake = ind.Intake.UsableDPLS - ind.Weight.Protein.BeforeGrowth - (ind.Intake.KDPLS * ind.Weight.Protein.ForWool / ind.Parameters.GrowPF_CG.EfficiencyOfDPLSUseForWool_CG1);
             // Equation 104  units = mj/kg gain
             double energyEmptyBodyGain = (ind.Parameters.GrowPF_CG.GrowthEnergyIntercept1_CG8b + adjustedFeedingLevel) + sizeFactor1ForGain * (ind.Parameters.GrowPF_CG.GrowthEnergyIntercept2_CG9 - adjustedFeedingLevel) + sizeFactor2ForGain * (13.8 * (ind.Weight.RelativeCondition - 1));
             
@@ -490,7 +491,7 @@ namespace Models.CLEM.Activities
             ind.Weight.Protein.ForGain = proteinNeededForGrowthAllowableByEnergy;
             ind.Weight.Protein.AvailableForGain = proteinAvailableForGainFromIntake;
 
-            AdjustLactationForProteinDeficit(ind, ind.Weight.Protein.Normal, ref proteinAvailableForGainFromIntake, energyEmptyBodyGain, proteinContentOfGain, ref energyAvailableForGain, ref proteinNeededForGrowthAllowableByEnergy);
+            AdjustLactationForProteinDeficit(ind, ref proteinAvailableForGainFromIntake, energyEmptyBodyGain, proteinContentOfGain, ref energyAvailableForGain, ref proteinNeededForGrowthAllowableByEnergy);
 
             // Fat and Protein change - Dougherty et al 2024 ========================================
             // Departure from Freer 2012 to allow for fat and protein change to be calculated separately to derive ebm change.
@@ -501,8 +502,9 @@ namespace Models.CLEM.Activities
 
             // 1. if protein from intake available AND insufficient energy to grow protein to normal limit AND lactating, mobilise fat to provide energy to grow protein from diet
 
-            double proteinToMeetNormal = Math.Min(ind.Weight.Protein.NormalShortfall, Math.Max(0.0, proteinAvailableForGainFromIntake)) / daysInTimeStep;
+            double proteinToMeetNormal = Math.Min(ind.Weight.Protein.NormalShortfall, Math.Max(0.0, proteinAvailableForGainFromIntake));
             double energyNeededToMeetNormal = proteinToMeetNormal * ind.Parameters.General.MJEnergyPerKgProtein;
+            ind.Energy.ForDesiredGain = energyNeededToMeetNormal;
             double energyShortfall = Math.Min(0, Math.Max(energyAvailableForGain - energyNeededToMeetNormal, energyNeededToMeetNormal * -1));
             double efficiencyToGetEnergy = Math.Min(1.0, ind.Energy.Km / 0.8);
             // previously only for lactating females.
@@ -598,7 +600,16 @@ namespace Models.CLEM.Activities
             ind.Output.Manure = ind.Intake.SolidsDaily.Actual * (100.0 - ind.Intake.DMD) / 100.0 * daysInTimeStep;
         }
 
-        private void AdjustLactationForProteinDeficit(Ruminant ind, double proteinNormal, ref double proteinAvailableForGainFromIntake, double energyEmptyBodyGain, double proteinContentOfGain, ref double energyAvailableForGain, ref double proteinNeededForGrowthAllowableByEnergy)
+        /// <summary>Determines any lactation adjustment due to a protein deficit.</summary>
+        /// <param name="ind">The individual ruminant to consider.</param>
+        /// <param name="proteinAvailableForGainFromIntake">Ref to protein available for gain.</param>
+        /// <param name="energyEmptyBodyGain">Energy of empty body gain.</param>
+        /// <param name="proteinContentOfGain">Protein content of gain.</param>
+        /// <param name="energyAvailableForGain">Energy available for gain.</param>
+        /// <param name="proteinNeededForGrowthAllowableByEnergy">
+        /// The protein needed for growth allowable by energy.
+        /// </param>
+        private void AdjustLactationForProteinDeficit(Ruminant ind, ref double proteinAvailableForGainFromIntake, double energyEmptyBodyGain, double proteinContentOfGain, ref double energyAvailableForGain, ref double proteinNeededForGrowthAllowableByEnergy)
         {
             // ignore if protein from intake 0 or positive
             // ignore if Protein.ForLactation is zero (non-lactating females and any males
@@ -609,8 +620,14 @@ namespace Models.CLEM.Activities
 
             var indFemale = ind as RuminantFemale;
 
+            if (indFemale.DaysLactating(true) < events.Interval)
+            {
+                indFemale.Weight.Protein.AtStartLactation = indFemale.Weight.Protein.Amount;
+            }
+
             // Mobilise body protein to produce milk when CP shortfall - Dougherty et al 2024 ========================================
-            // Departure from Freer 2012 to allow body protein above 75% of normalised protein to be provided to lactation when less than peak milk days.
+            // Departure from Freer 2012 to allow body protein above 75% of body protein at the start of lactation to be provided to lactation when less than peak milk days.
+            // PREVIOUS: Departure from Freer 2012 to allow body protein above 75% of normalised protein to be provided to lactation when less than peak milk days.
 
             // if day of lactation (mid point of time step) < peak lactation 
             if (indFemale.DaysLactating(true) <= ind.Parameters.Lactation.MilkPeakDay)
@@ -618,13 +635,15 @@ namespace Models.CLEM.Activities
                 // get lactation protein deficit
                 double lactationProteinDeficit = Math.Min(indFemale.Weight.Protein.ForLactationActual, Math.Abs(proteinAvailableForGainFromIntake));
 
-                double bodyProteinAvailable = Math.Max(0.0, ind.Weight.Protein.Amount - (proteinNormal * 0.75));
+                double bodyProteinAvailable = Math.Max(0.0, ind.Weight.Protein.Amount - (indFemale.Weight.Protein.AtStartLactation * 0.75));
+
+                int daysInTimeStep = indFemale.SucklingOffspringList.First()?.DaysInTimeStep??ind.DaysInTimeStep;
 
                 // get protein required from body
-                double bodyProteinTakenForLactation = Math.Min(lactationProteinDeficit / 0.8, bodyProteinAvailable);
+                double bodyProteinTakenForLactation = Math.Min(lactationProteinDeficit / 0.8, bodyProteinAvailable / daysInTimeStep);
 
                 double proteinProvided = ind.Weight.Protein.MobiliseAmount(bodyProteinTakenForLactation, 0.8, MobilisationReasonType.LactationProtein);
-                double proteinEnergyProvided = ind.Energy.Protein.MobiliseAmount(bodyProteinTakenForLactation * ind.Parameters.General.MJEnergyPerKgProtein, 0.8, MobilisationReasonType.LactationProtein);
+                ind.Energy.Protein.MobiliseAmount(bodyProteinTakenForLactation * ind.Parameters.General.MJEnergyPerKgProtein, 0.8, MobilisationReasonType.LactationProtein);
 
                 // reduce CP shortfall by the body protein provided for milk production. This will be removed from the body later in protein and fat updates.
                 proteinAvailableForGainFromIntake += proteinProvided;
@@ -669,12 +688,10 @@ namespace Models.CLEM.Activities
             proteinAvailableForGainFromIntake += indFemale.Weight.Protein.LactationReduction;
         }
 
-        /// <summary>
-        /// Calculate maintenance energy and reduce intake based on any rumen protein deficiency
-        /// </summary>
+        /// <summary>Determines maintenance energy and reduces intake based on any rumen protein deficiency.</summary>
         /// <param name="ind">The individual ruminant.</param>
-        /// <param name="km">The maintenance efficiency to use</param>
-        /// <param name="sexEffect">The sex effect to apply</param>
+        /// <param name="km">The maintenance efficiency to use.</param>
+        /// <param name="sexEffect">The sex effect to apply.</param>
         private static void CalculateMaintenanceEnergy(Ruminant ind, double km, double sexEffect)
         {
             int maxReductionAllowed = 3;
@@ -729,6 +746,10 @@ namespace Models.CLEM.Activities
             ind.Intake.CalculateDigestibleProteinLeavingStomach(rumenDegradableProteinRequirement, ind.Parameters.GrowPF_CACRD.MilkProteinDigestibility_CA5);
         }
 
+        /// <summary>Provides determine rumen degradable protein of intake for an individual and feeding level.</summary>
+        /// <param name="ind">The individual ruminant.</param>
+        /// <param name="feedingLevel">The feeding level.</param>
+        /// <returns>Rumen degradable protein from intake.</returns>
         private static double CalculateRumenDegradableProteinIntake(Ruminant ind, double feedingLevel)
         {
             // Ignored from GrassGro: timeOfYearFactor 19/9/2023 as calculation showed it has very little effect compared with the error in parameterisation and tracking of feed quality and a monthly time step
@@ -765,11 +786,9 @@ namespace Models.CLEM.Activities
             return rdpi;
         }
 
-        /// <summary>
-        /// Determine the energy required for wool growth.
-        /// </summary>
+        /// <summary>Provides determine the energy required for wool growth.</summary>
         /// <param name="ind">Ruminant individual.</param>
-        /// <param name="daysGrowth">Number of days growth</param>
+        /// <param name="daysGrowth">Number of days growth.</param>
         /// <returns>Daily energy required for wool production time step.</returns>
         private static void CalculateWool(Ruminant ind, int daysGrowth)
         {
@@ -800,14 +819,11 @@ namespace Models.CLEM.Activities
             ind.Energy.ForWool = (ind.Parameters.GrowPF_CW.EnergyContentCleanWool_CW1 * (pwToday - (ind.Parameters.GrowPF_CW.BasalCleanWoolGrowth_CW2 * ind.Weight.RelativeSize)) / ind.Parameters.GrowPF_CW.CleanToGreasyCRatio_CW3) / ind.Energy.Kw;
         }
 
-        /// <summary>
-        /// Determine the energy required for lactation.
-        /// </summary>
+        /// <summary>Provides determine the energy required for lactation.</summary>
         /// <param name="ind">Female individual.</param>
-        /// <param name="timestep">The number of days in current time-step</param>
+        /// <param name="timestep">The number of days in current time step.</param>
         /// <param name="updateValues">
-        /// A flag to indicate whether tracking values should be updated in this calculation as call from
-        /// PotentialIntake and CalculateEnergy.
+        /// A value indicating whether tracking values should be updated or only reported.
         /// </param>
         /// <returns>Daily energy required for lactation this time step.</returns>
         private static double CalculateLactationEnergy(RuminantFemale ind, int timestep, bool updateValues = true)
@@ -897,6 +913,11 @@ namespace Models.CLEM.Activities
             {
                 suckling.Intake.MilkDaily.Expected = sucklingMJExpected / ind.Milk.EnergyContent;
                 suckling.Energy.MilkDaily.Expected = sucklingMJExpected;
+                if (!updateValues)
+                {
+                    suckling.Intake.MilkDaily.MaximumExpected = suckling.Intake.MilkDaily.Expected;
+                    suckling.Energy.MilkDaily.MaximumExpected = suckling.Energy.MilkDaily.Expected;
+                }
             }
 
             if (updateValues)
@@ -921,12 +942,10 @@ namespace Models.CLEM.Activities
             return MP2 / (0.94 * ind.Energy.Kl) * ind.Parameters.GrowPF_CG.BreedLactationEfficiencyScalar;
         }
 
-        /// <summary>
-        /// Determine the energy required for pregnancy.
-        /// </summary>
-        /// <param name="ind">Female individua.</param>
-        /// <returns>Energy required per day for pregnancy</returns>
-        private double CalculatePregnancyEnergy(RuminantFemale ind)
+        /// <summary>Determines the energy required for pregnancy.</summary>
+        /// <param name="ind">Female individual.</param>
+        /// <returns>Energy required per day for pregnancy.</returns>
+        private static double CalculatePregnancyEnergy(RuminantFemale ind)
         {
             ind.Weight.Protein.ForPregnancy = 0;
 
@@ -1101,7 +1120,7 @@ namespace Models.CLEM.Activities
                     else
                     {
                         // need to convert this visceral protein to non-visceral such that the wet weight conversion is correct and EBM is ok from protein alone
-                        pProtein += cohort.InitialFatProteinValues[2] * (individual.Parameters.GrowOddy.pPrpM / individual.Parameters.GrowOddy.pPrpV);
+                        pProtein += cohort.InitialFatProteinValues[2] * (individual.Parameters.GrowOddy.PPrpM / individual.Parameters.GrowOddy.PPrpV);
                     }
                 }
             }
@@ -1150,11 +1169,7 @@ namespace Models.CLEM.Activities
             individual.Energy.Protein = new(pProtein * individual.Parameters.General.MJEnergyPerKgProtein);
         }
 
-        /// <summary>
-        /// Function to calculate manure production and place in uncollected manure pools of the "manure" resource in
-        /// ProductResources. This is called at the end of CLEMAnimalWeightGain so after intake determined and before
-        /// deaths and sales.
-        /// </summary>
+        /// <summary>An event handler responding to <c>CLEMPostRuminantConsumption</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMPostRuminantConsumption")]
@@ -1164,10 +1179,10 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to perform manure production for herd.
+        /// Provides perform manure production for herd.
         /// </summary>
-        /// <param name="manureStore">Store to place manure</param>
-        /// <param name="herd">Individuals <see langword="for"/>production</param>
+        /// <param name="manureStore">Store to place manure.</param>
+        /// <param name="herd">Individuals to consider.</param>
         public static void CalculateManure(ProductStoreTypeManure manureStore, IEnumerable<Ruminant> herd)
         {
             // nowhere to place manure
@@ -1184,8 +1199,13 @@ namespace Models.CLEM.Activities
         }
 
         /// <summary>
-        /// Method to report unfed individuals to warning log
+        /// Performs reporting of a warning if unfed individuals are found in the herd.
         /// </summary>
+        /// <param name="herd">The herd to check.</param>
+        /// <param name="warnings">The warning log.</param>
+        /// <param name="summary">The summary.</param>
+        /// <param name="sender">The sender.</param>
+        /// <param name="events">The CLEM events.</param>
         public static void ReportUnfedIndividualsWarning(IEnumerable<Ruminant> herd, WarningLog warnings, ISummary summary, IModel sender, CLEMEvents events)
         {
             string fix = "\r\nFix: Check feeding strategy and ensure animals are moved to pasture or fed in yards";
@@ -1218,7 +1238,7 @@ namespace Models.CLEM.Activities
             // check parameters are available for all ruminants.
             foreach (var item in Structure.FindAll<RuminantType>().Where(a => a.Parameters.GrowPF is null))
             {
-                yield return new ValidationResult($"No [RuminantParametersGrowPF] parameters are provided for [{item.NameWithParent}]", new string[] { "RuminantParametersGrowPF" });
+                yield return new ValidationResult($"No [RuminantParametersGrowPF] parameters are provided for [{item.NameWithParent}]", ["RuminantParametersGrowPF"]);
             }
         }
 
@@ -1226,3 +1246,5 @@ namespace Models.CLEM.Activities
 
     }
 }
+
+

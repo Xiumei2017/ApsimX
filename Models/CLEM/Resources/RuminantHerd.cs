@@ -1,3 +1,4 @@
+using Models.CLEM.Extras;
 using Docker.DotNet.Models;
 using Models.CLEM.Activities;
 using Models.CLEM.Groupings;
@@ -13,9 +14,10 @@ using System.Linq;
 
 namespace Models.CLEM.Resources
 {
-    ///<summary>
-    /// Parent model of the herd of Ruminant Types.
-    ///</summary>
+    /// <summary>
+    /// Represents the resource group that manages all <see cref="RuminantType"/> (i.e. herd) instances available on the
+    /// farm.
+    /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
     [PresenterName("UserInterface.Presenters.PropertyPresenter")]
@@ -24,59 +26,58 @@ namespace Models.CLEM.Resources
     [Version(1, 0, 1, "")]
     [HelpUri(@"Content/Features/Resources/Ruminants/RuminantHerd.htm")]
     [MinimumTimeStepPermitted(TimeStepTypes.Daily)]
-    [ModelAssociations(associatedModels: new Type[] { typeof(RuminantParametersGeneral) }, associationStyles: new ModelAssociationStyle[] { ModelAssociationStyle.DescendentOfRuminantType })]
+    [ModelAssociations(associatedModels: [typeof(RuminantParametersGeneral)], associationStyles: [ModelAssociationStyle.DescendentOfRuminantType])]
     public class RuminantHerd : ResourceBaseWithTransactions
     {
+        /// <summary>The id value.</summary>
         private int id = 1;
 
-        /// <summary>
-        /// Access to the herd grouped by transaction style for reporting in FinalizeTimeStep before EndTimeStep
-        /// </summary>
+        /// <summary>Access to the herd grouped by transaction style for reporting.</summary>
         private IEnumerable<RuminantReportTypeDetails> groupedHerdForReporting;
 
         /// <summary>
-        /// Transaction grouping style
+        /// Gets or sets a value specifying the transaction grouping style.
         /// </summary>
         [Description("Herd transactions grouping style")]
         [Required(AllowEmptyStrings = false, ErrorMessage = "Herd transactions grouping style required")]
         public RuminantTransactionsGroupingStyle TransactionStyle { get; set; }
 
         /// <summary>
-        /// Current state of this resource.
+        /// Current list of all ruminant individuals on the farm.
         /// </summary>
         [JsonIgnore]
         public List<Ruminant> Herd;
 
         /// <summary>
-        /// List of requested purchases.
+        /// A list of requested individual ruminant purchases.
         /// </summary>
         [JsonIgnore]
         public List<Ruminant> PurchaseIndividuals;
 
         /// <summary>
-        /// The last individual to be added or removed (for reporting)
+        /// Gets or sets the last individual to be added or removed (for reporting).
         /// </summary>
         [JsonIgnore]
         public Ruminant LastIndividualChanged { get; set; }
 
         /// <summary>
-        /// The details of an individual for reporting
+        /// Gets or sets the details of an individual for reporting.
         /// </summary>
         [JsonIgnore]
         public RuminantReportItemEventArgs ReportIndividual { get; set; }
 
         /// <summary>
-        /// Get the next unique individual id number
+        /// Gets the get the next unique individual id number.
         /// </summary>
         public int NextUniqueID { get { return id++; } }
 
         /// <summary>
-        /// The ruminant grow activity used in the simulation
+        /// Gets or sets the ruminant grow activity used in the simulation.
         /// </summary>
         [JsonIgnore]
         public IRuminantActivityGrow RuminantGrowActivity { get; set; }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialise</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialise")]
@@ -84,8 +85,8 @@ namespace Models.CLEM.Resources
         {
             // performed on CLEMInitialise before InitialiseResources as we need this setup ready for other early initialisation and the creation of individuals in the herd.
             id = 1;
-            Herd = new List<Ruminant>();
-            PurchaseIndividuals = new List<Ruminant>();
+            Herd = [];
+            PurchaseIndividuals = [];
             RuminantGrowActivity = Structure.FindAll<IRuminantActivityGrow>().Where(a => (a as CLEMActivityBase).ActivityEnabled).FirstOrDefault();
 
             foreach (RuminantType rType in Structure.FindChildren<RuminantType>())
@@ -113,7 +114,7 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>An event handler to allow us to perform final initialise after RuminantTypes have intialised.</summary>
+        /// <summary>An event handler responding to <c>CLEMInitialiseActivity</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMInitialiseActivity")]
@@ -124,7 +125,7 @@ namespace Models.CLEM.Resources
             groupedHerdForReporting = SummarizeIndividualsByGroups(Herd, PurchaseOrSalePricingStyleType.Purchase, warnMessage);
         }
 
-        /// <summary>An event handler to allow us to peform atsks at the end of the simulation</summary>
+        /// <summary>An event handler responding to <c>EndOfSimulation</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("EndOfSimulation")]
@@ -144,10 +145,10 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Add individual/cohort to the the herd
+        /// Adds an individual/cohort to the herd.
         /// </summary>
-        /// <param name="ind">Individual Ruminant to add</param>
-        /// <param name="model">Model adding individual</param>
+        /// <param name="ind">Individual Ruminant to add.</param>
+        /// <param name="model">Model adding individual.</param>
         public void AddRuminant(Ruminant ind, IModel model)
         {
             if (ind.ID == 0)
@@ -174,10 +175,10 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Remove list of Ruminants from the herd
+        /// Removes a list of Ruminants from the herd.
         /// </summary>
-        /// <param name="list">List of Ruminants to remove</param>
-        /// <param name="model">Model removing individuals</param>
+        /// <param name="list">List of Ruminants to remove.</param>
+        /// <param name="model">Model removing individuals.</param>
         public void RemoveRuminant(IEnumerable<Ruminant> list, IModel model)
         {
             foreach (var ind in list.ToList())
@@ -186,10 +187,10 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Remove individual/cohort from the herd
+        /// Removes an individual/cohort from the herd.
         /// </summary>
-        /// <param name="ind">Individual Ruminant to remove</param>
-        /// <param name="model">Model removing individual</param>
+        /// <param name="ind">Individual Ruminant to remove.</param>
+        /// <param name="model">Model removing individual.</param>
         public void RemoveRuminant(Ruminant ind, IModel model)
         {
             // Remove mother ID from any suckling offspring
@@ -240,9 +241,9 @@ namespace Models.CLEM.Resources
             ind.SaleFlag = HerdChangeReason.None;
         }
 
-        /// <summary>
-        /// Overrides the base class method to allow for clean up
-        /// </summary>
+        /// <summary>An event handler responding to <c>Completed</c> for handling the event.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("Completed")]
         private new void OnSimulationCompleted(object sender, EventArgs e)
         {
@@ -252,18 +253,15 @@ namespace Models.CLEM.Resources
             PurchaseIndividuals = null;
         }
 
-        ///<inheritdoc/>
+        /// <summary>An event handler responding to <c>CLEMStartOfTimeStep</c> for handling the event.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMStartOfTimeStep")]
         private void OnCLEMStartOfTimeStep(object sender, EventArgs e)
         {
             // update age in days counter for individuals
             foreach (Ruminant ind in Herd)
             {
-                if (ind.ID == 2500)
-                {
-                    ind.UpdateAgeInDays(ind.Parameters.Details.CurrentTimeStep.TimeStepStart);
-                }
-
                 ind.UpdateAgeInDays(ind.Parameters.Details.CurrentTimeStep.TimeStepStart);
             }
 
@@ -272,9 +270,9 @@ namespace Models.CLEM.Resources
             PurchaseIndividuals?.Clear();
         }
 
-        /// <summary>
-        /// Overrides the base class method to allow for changes before end of month reporting
-        /// </summary>
+        /// <summary>An event handler responding to <c>CLEMHerdSummary</c> for handling the event.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMHerdSummary")]
         private void OnCLEMHerdSummary(object sender, EventArgs e)
         {
@@ -285,11 +283,11 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Get the specific report group with details to report from the grouped herd
+        /// Provides the specific report group with details to report from the grouped herd.
         /// </summary>
-        /// <param name="ruminantTypeName">Name of ruminant type</param>
-        /// <param name="groupName">Name of group category</param>
-        /// <returns>The group details</returns>
+        /// <param name="ruminantTypeName">Name of ruminant type.</param>
+        /// <param name="groupName">Name of group category.</param>
+        /// <returns>The group details.</returns>
         public RuminantReportGroupDetails GetRuminantReportGroup(string ruminantTypeName, string groupName)
         {
             if (groupedHerdForReporting.Any())
@@ -320,12 +318,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Generate the store for tracking individuals in groups for reporting
+        /// Generates the store for tracking individuals in groups for reporting.
         /// </summary>
-        /// <returns>Dicitonary of ResourceTypes and categories for each</returns>
+        /// <param name="ruminantType">The ruminantType.</param>
+        /// <returns>A list of group categories.</returns>
         public IEnumerable<string> GetReportingGroups(RuminantType ruminantType)
         {
-            List<string> catNames = new();
+            List<string> catNames = [];
             switch (TransactionStyle)
             {
                 case RuminantTransactionsGroupingStyle.Combined:
@@ -337,10 +336,10 @@ namespace Models.CLEM.Resources
                         catNames.AddRange(Structure.FindChildren<AnimalPriceGroup>(relativeTo: animalPricing).Select(a => a.Name));
                     break;
                 case RuminantTransactionsGroupingStyle.ByClass:
-                    catNames.AddRange(Enum.GetNames(typeof(RuminantClass)));
+                    catNames.AddRange(Enum.GetNames<RuminantClass>());
                     break;
                 case RuminantTransactionsGroupingStyle.BySexAndClass:
-                    var classes = Enum.GetNames(typeof(RuminantClass));
+                    var classes = Enum.GetNames<RuminantClass>();
                     foreach (var item in classes)
                     {
                         catNames.Add($"Female_{item}");
@@ -354,12 +353,15 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Group and summarize individuals by transaction style for reporting
+        /// Provides group and summarises individuals by transaction style for reporting.
         /// </summary>
-        /// <param name="individuals">Individuals to summarize</param>
-        /// <param name="priceStyle">Price style to use</param>
-        /// <param name="warningMessage">A custom warning message used if prices cannot be found otherwise the standard messge will be reported for each unique missing price</param>
-        /// <returns>A grouped summary of individuals</returns>
+        /// <param name="individuals">Individuals to summarize.</param>
+        /// <param name="priceStyle">A value specifying the price style to use.</param>
+        /// <param name="warningMessage">
+        /// A custom warning message used if prices cannot be found otherwise the standard message will be reported for
+        /// each unique missing price.
+        /// </param>
+        /// <returns>A grouped summary of individuals.</returns>
         public IEnumerable<RuminantReportTypeDetails> SummarizeIndividualsByGroups(IEnumerable<Ruminant> individuals, PurchaseOrSalePricingStyleType priceStyle, string warningMessage = "")
         {
             bool multi = individuals.Select(a => a.Parameters.Details.Name).Distinct().Count() > 1;
@@ -383,28 +385,28 @@ namespace Models.CLEM.Resources
             return groupedInd;
         }
 
-        /// <summary>
-        /// Override base event
-        /// </summary>
+        /// <inheritdoc/>
         public void OnWeanOccurred(EventArgs e)
         {
             ReportIndividual = e as RuminantReportItemEventArgs;
             WeanOccurred?.Invoke(this, e);
         }
 
-        /// <summary>
-        /// Override base event
-        /// </summary>
+        /// <inheritdoc/>
         public event EventHandler WeanOccurred;
 
+        /// <summary>Provides the <c>Resource_WeanOccurred</c> operation.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The e.</param>
         private void Resource_WeanOccurred(object sender, EventArgs e)
         {
             OnWeanOccurred(e);
         }
 
         /// <summary>
-        /// Override base event
+        /// Provides override base event.
         /// </summary>
+        /// <param name="e">The e.</param>
         public void OnFinalFemaleOccurred(EventArgs e)
         {
             ReportIndividual = e as RuminantReportItemEventArgs;
@@ -412,10 +414,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Override base event
+        /// Override base event.
         /// </summary>
         public event EventHandler FinalFemaleOccurred;
 
+        /// <summary>Provides the <c>Resource_FinalFemaleOccurred</c> operation.</summary>
+        /// <param name="sender">The sender.</param>
+        /// <param name="e">The e.</param>
         private void Resource_FinalFemaleOccurred(object sender, EventArgs e)
         {
             OnFinalFemaleOccurred(e);
@@ -423,70 +428,72 @@ namespace Models.CLEM.Resources
     }
 
     /// <summary>
-    /// A list of the ruminant type groups found in herd
+    /// Represents a list of the ruminant type groups found in herd.
     /// </summary>
     public class RuminantReportTypeDetails
     {
         /// <summary>
-        /// Name of ruminant type
+        /// Gets or sets the name of ruminant type.
         /// </summary>
         public string RuminantTypeName { get; set; }
 
         /// <summary>
-        /// Name of ruminant type
+        /// Gets or sets the name of ruminant type.
         /// </summary>
         public string RuminantTypeNameToDisplay { get; set; }
 
         /// <summary>
-        /// A list of all the details for the type
+        /// Gets or sets a list of all the details for the type.
         /// </summary>
         public IEnumerable<RuminantReportGroupDetails> RuminantTypeGroup { get; set; }
     }
 
     /// <summary>
-    /// Details of a ruminant reporting group
+    /// Represents details of a ruminant reporting group.
     /// </summary>
     public class RuminantReportGroupDetails
     {
         /// <summary>
-        /// Name of group
+        /// Gets or sets the name of group.
         /// </summary>
         public string GroupName { get; set; }
 
         /// <summary>
-        /// Number of individuals
+        /// Gets or sets the number of individuals.
         /// </summary>
         public int? Count { get; set; }
 
         /// <summary>
-        /// Sum of adult equivalents
+        /// Gets or sets the sum of adult equivalents.
         /// </summary>
         public double? TotalAdultEquivalent { get; set; }
 
         /// <summary>
-        /// Sum of weight
+        /// Gets or sets the sum of weight.
         /// </summary>
         public double? TotalWeight { get; set; }
 
         /// <summary>
-        /// Sum of price
+        /// Gets or sets the sum of price.
         /// </summary>
         public double? TotalPrice { get; set; }
 
         /// <summary>
-        /// Average adult equivalents
+        /// Gets the average adult equivalents.
         /// </summary>
         public double AverageAdultEquivalent { get { return (TotalAdultEquivalent ?? 0.0) / Convert.ToDouble(Count ?? 1); } }
 
         /// <summary>
-        /// Average weight
+        /// Gets the average weight.
         /// </summary>
         public double AverageWeight { get { return (TotalWeight ?? 0.0) / Convert.ToDouble(Count ?? 1); } }
 
         /// <summary>
-        /// Average price
+        /// Gets the average price.
         /// </summary>
         public double AveragePrice { get { return (TotalPrice ?? 0.0) / Convert.ToDouble(Count ?? 1); } }
 
     }
 }
+
+

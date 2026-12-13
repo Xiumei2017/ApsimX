@@ -5,7 +5,7 @@ using Models.Core;
 namespace Models.CLEM.DescriptiveSummary;
 
 /// <summary>
-/// Simple fallback provider; override lifecycle methods if you want richer defaults. 
+/// Represents simple fallback provider; override lifecycle methods if you want richer defaults.
 /// </summary>
 public sealed class DefaultDescriptiveSummaryProvider : DescriptiveSummaryProvider
 {
@@ -16,6 +16,6 @@ public sealed class DefaultDescriptiveSummaryProvider : DescriptiveSummaryProvid
         if (cm is null) return;
 
         // safe, minimal default output
-        generator.AddBlockWithText($"No descriptive summary provider is available for {generator.DisplaySummaryValueSnippet(cm?.GetType().Name ?? "Unknown")}.");
+        generator.AddBlockWithText($"No descriptive summary provider is available for {DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(cm?.GetType().Name ?? "Unknown")}.");
     }
 }

@@ -1,4 +1,5 @@
-﻿using Models.CLEM.Activities;
+using Models.CLEM.Extras;
+using Models.CLEM.Activities;
 using Models.CLEM.Interfaces;
 using Models.CLEM.Reporting;
 using Models.CLEM.Resources;
@@ -14,7 +15,7 @@ using System.Linq;
 namespace Models.CLEM.Timers
 {
     /// <summary>
-    /// Activity timer based on month range
+    /// Represents activity timer based on month range.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
@@ -31,22 +32,28 @@ namespace Models.CLEM.Timers
     [Version(1, 0, 1, "")]
     public class ActivityTimerMonthRange : CLEMModel, IActivityTimer, IActivityPerformedNotifier
     {
+        /// <summary>Cached value used for clock.</summary>
         [Link]
-        private IClock clock = null;
+        private readonly IClock clock = null;
+        /// <summary>Cached value used for last check.</summary>
         private DateTime lastCheck = DateTime.MinValue;
+        /// <summary>Indicates whether last return.</summary>
         private bool lastReturn = false;
 
+        /// <summary>Current start month value.</summary>
         private int startMonth;
+        /// <summary>Current end month value.</summary>
         private int endMonth;
+        /// <summary>Cached collection of sequence timer list.</summary>
         private IEnumerable<ActivityTimerSequence> sequenceTimerList;
 
         /// <summary>
-        /// Notify CLEM that this Timer was performed
+        /// Notify CLEM that this Timer was performed.
         /// </summary>
         public event EventHandler ActivityPerformed;
 
         /// <summary>
-        /// Start month of annual period to perform activities
+        /// Gets or sets a value specifying the start month of annual period to perform activities.
         /// </summary>
         [Description("Start month of annual period to perform activity")]
         [System.ComponentModel.DefaultValueAttribute(1)]
@@ -54,7 +61,7 @@ namespace Models.CLEM.Timers
         public MonthsOfYear StartMonth { get; set; }
 
         /// <summary>
-        /// End month of annual period to perform activities
+        /// Gets or sets a value specifying the end month of annual period to perform activities.
         /// </summary>
         [Description("End month of annual period to perform activity")]
         [Required, Month]
@@ -84,7 +91,7 @@ namespace Models.CLEM.Timers
             return IsMonthInRange(dateToCheck);
         }
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>StartOfSimulation</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("StartOfSimulation")]
@@ -95,6 +102,9 @@ namespace Models.CLEM.Timers
             endMonth = (int)EndMonth;
         }
 
+        /// <summary>Provides support for the <c>IsMonthInRange</c> operation.</summary>
+        /// <param name="date">The date.</param>
+        /// <returns>True if the condition is met, otherwise false.</returns>
         private bool IsMonthInRange(DateTime date)
         {
             bool due = false;

@@ -1,19 +1,19 @@
-﻿using Models.CLEM.Groupings;
+using Models.CLEM.Groupings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Groupings;
 
 /// <summary>
-/// Descriptive summary provider for the Fodder limits filter group
+/// Represents descriptive summary provider for the Fodder limits filter group.
 /// </summary>
 public class FodderLimitsFilterGroupSummary : GroupSummaryBase<FodderLimitsFilterGroup>
 {
     /// <summary>
-    /// Constructor
+    /// Initialises a new instance of the <see cref="FodderLimitsFilterGroupSummary"/> class with the specified parameters.
     /// </summary>
     public FodderLimitsFilterGroupSummary()
     {

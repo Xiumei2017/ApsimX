@@ -1,12 +1,12 @@
-﻿using DocumentFormat.OpenXml.Wordprocessing;
+using DocumentFormat.OpenXml.Wordprocessing;
 using Models.CLEM.Timers;
 using System;
 using System.IO;
 
-namespace Models.CLEM.DescriptiveSummary;
+namespace Models.CLEM.DescriptiveSummary.Timers;
 
 /// <summary>
-/// Descriptive summary for ActivityTimerCropHarvest component
+/// Represents descriptive summary for ActivityTimerCropHarvest component.
 /// </summary>
 public class ActivityTimerCropHarvestSummary : TimerSummaryBase<ActivityTimerCropHarvest>
 {
@@ -40,13 +40,16 @@ public class ActivityTimerCropHarvestSummary : TimerSummaryBase<ActivityTimerCro
         generator.AddBlockWithText(htmlWriter.ToString(), "entryValue filterItem");
     }
 
+    /// <summary>Provides the <c>GetMonthsSnippet</c> operation.</summary>
+    /// <param name="startorstop">The startorstop.</param>
+    /// <returns>The resulting value.</returns>
     private string GetMonthsSnippet(string startorstop)
     {
         if (startorstop.Equals("start", StringComparison.OrdinalIgnoreCase))
         {
-            return $"{generator.DisplaySummaryValueSnippet(Math.Abs(ModelTyped.OffsetMonthHarvestStart))} {generator.DisplayPlural(Math.Abs(ModelTyped.OffsetMonthHarvestStart), "month")}";
+            return $"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(Math.Abs(ModelTyped.OffsetMonthHarvestStart))} {DescriptiveSummaryGenerator.DisplayPlural(Math.Abs(ModelTyped.OffsetMonthHarvestStart), "month")}";
         }
-        return $"{generator.DisplaySummaryValueSnippet(Math.Abs(ModelTyped.OffsetMonthHarvestStop))} {generator.DisplayPlural(Math.Abs(ModelTyped.OffsetMonthHarvestStop), "month")}";
+        return $"{DescriptiveSummaryGenerator.DisplaySummaryValueSnippet(Math.Abs(ModelTyped.OffsetMonthHarvestStop))} {DescriptiveSummaryGenerator.DisplayPlural(Math.Abs(ModelTyped.OffsetMonthHarvestStop), "month")}";
     }
 
 }

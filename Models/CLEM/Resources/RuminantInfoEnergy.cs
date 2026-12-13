@@ -1,78 +1,74 @@
-﻿using System;
+using System;
 using System.Text.Json.Serialization;
 
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// Store of Ruminant energy for the time-step
+    /// Represents the ruminant energy relations.
     /// </summary>
+    /// <remarks>
+    /// Initialises a new instance of the <see cref="RuminantInfoEnergy"/> class with the specified parameters.
+    /// </remarks>
+    /// <param name="ruminant">Reference to the ruminant.</param>
     [Serializable]
-    public class RuminantInfoEnergy
+    public class RuminantInfoEnergy(Ruminant ruminant)
     {
-        private readonly Ruminant ruminant;
+        /// <summary>The parent ruminant of this info component.</summary>
+        private readonly Ruminant ruminant = ruminant;
 
         /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="ruminant">Reference to the ruminant</param>
-        public RuminantInfoEnergy(Ruminant ruminant)
-        {
-            this.ruminant = ruminant;
-        }
-
-        /// <summary>
-        /// The potential and actual MJ milk intake of the individual.
+        /// Gets or sets the potential and actual MJ milk intake of the individual.
         /// </summary>
         [JsonIgnore]
         public ExpectedActualContainer MilkDaily { get; set; } = new ExpectedActualContainer();
 
         /// <summary>
-        /// Energy obtained from intake
+        /// Gets the energy obtained from intake (MJ/day).
         /// </summary>
         public double FromIntake { get { return ruminant.Intake.ME; } }
 
         /// <summary>
-        /// Energy used for basal metabolism
+        /// Gets or sets the energy used for basal metabolism (MJ/day).
         /// </summary>
         public double ForBasalMetabolism { get; set; }
 
         /// <summary>
-        /// Energy used for HP Viscera
+        /// Gets or sets the energy used for HP Viscera (MJ/day).
         /// </summary>
         public double ForHPViscera { get; set; }
 
         /// <summary>
-        /// Energy used to move while grazing/mustering etc
+        /// Gets or sets the energy used to move while grazing/mustering etc (MJ/day).
         /// </summary>
         public double ToMove { get; set; }
 
         /// <summary>
-        /// Energy used to graze while grazing
+        /// Gets or sets the energy used to graze while grazing (MJ/day).
         /// </summary>
         public double ToGraze { get; set; }
 
         /// <summary>
-        /// Total Energy used for grazing (ToMove + ToGraze)
+        /// Gets the total energy used for grazing (ToMove + ToGraze) .
         /// </summary>
         public double ForGrazing { get { return ToMove + ToGraze; } }
 
         /// <summary>
-        /// Energy used for maintenance
+        /// Gets the energy used for maintenance (MJ/day).
         /// </summary>
         public double ForMaintenance { get { return ForBasalMetabolism + ForHPViscera + ForGrazing; } }
 
         /// <summary>
-        /// Energetic cost of depositing protein and fat. Heat for product formation 
+        /// Gets or sets the energetic cost of depositing protein and fat. Heat for product formation (MJ/day).
         /// </summary>
         public double ForProductFormation { get; set; } = 0.0;
 
         /// <summary>
-        /// Averaged time-step energetic cost of depositing protein and fat. Heat for product formation
+        /// Gets or sets the averaged time step energetic cost of depositing protein and fat. Heat for product formation (MJ/day).
         /// </summary>
         public double ForProductFormationAverage { get; set; } = 0.0;
 
         /// <summary>
-        /// Method to calculate running ME Average for today and last timestep
+        /// Calculates the running average ME for today and last time step.
         /// </summary>
         public void UpdateProductFormationAverage()
         {
@@ -83,127 +79,132 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Total energetic cost of heat production
+        /// Gets the total energetic cost of heat production (MJ/day).
         /// </summary>
-        public double ForHeatProduction { get { return ForBasalMetabolism + ForHPViscera + ForProductFormationAverage;} } 
+        public double ForHeatProduction { get { return ForBasalMetabolism + ForHPViscera + ForProductFormationAverage;} }
 
         /// <summary>
-        /// Energy available after maintenance
+        /// Gets the energy available after maintenance (MJ/day).
         /// </summary>
         public double AfterMaintenance { get { return FromIntake - ForMaintenance - ForProductFormationAverage; } }
 
         /// <summary>
-        /// Energy used for fetal development
+        /// Gets or sets the energy used for fetal development (MJ/day).
         /// </summary>
         public double ForFetus { get; set; }
 
         /// <summary>
-        /// Energy available after accounting for pregnancy
+        /// Gets the energy available after accounting for pregnancy (MJ/day).
         /// </summary>
         public double AfterPregnancy { get { return AfterMaintenance - ForFetus; } }
 
         /// <summary>
-        /// Energy used for milk production
+        /// Gets or sets the energy used for milk production (MJ/day) (E in in milk + cost of making milk).
         /// </summary>
         public double ForLactation { get; set; }
 
         /// <summary>
-        /// Energy used for protein mobilisation
+        /// Gets or sets the energy used for protein mobilisation (MJ/day).
         /// </summary>
         public double ForProteinMobilisation { get; set; }
 
         /// <summary>
-        /// Energy available after lactation demands
+        /// Gets the energy available after lactation demands (MJ/day).
         /// </summary>
         public double AfterLactation { get { return AfterPregnancy - ForLactation - ForProteinMobilisation; } }
 
         /// <summary>
-        /// Energy used for wool production
+        /// Gets or sets the energy used for wool production (MJ/day).
         /// </summary>
         public double ForWool { get; set; }
 
         /// <summary>
-        /// Energy stored in clean wool
+        /// Gets the energy stored in clean wool.
         /// </summary>
         public double StoredInWool { get { return ruminant.Weight.WoolClean.Amount * 24.0; } }
 
         /// <summary>
-        /// Energy available after wool demands
+        /// Gets the energy available after wool demands.
         /// </summary>
         public double AfterWool { get { return AfterLactation - ForWool; } }
 
         /// <summary>
-        /// Energy available for growth
+        /// Gets the energy available for growth (MJ/day).
         /// </summary>
         public double Net { get { return AfterWool; } }
 
         /// <summary>
-        /// Energy available for growth
+        /// Gets the energy available for growth (MJ/day).
         /// </summary>
         public double AvailableForGain { get { return AfterWool; } }
 
         /// <summary>
-        /// Energy for gain after accounting for efficiency
+        /// Gets or sets the energy for gain after accounting for efficiency.
         /// </summary>
         public double ForGain { get; set; }
 
         /// <summary>
-        /// Energy of protein (non-viscera protein in Oddy)
+        /// Gets or sets the energy for gain up to the normalised for age.
+        /// </summary>
+        public double ForDesiredGain { get; set; }
+
+        /// <summary>
+        /// Gets or sets the protein (non-viscera protein in Oddy) tracking item for energy.
         /// </summary>
         public RuminantTrackingItemBodyStore Protein { get; set; }
 
         /// <summary>
-        /// Energy of visceral protein (empty gut, liver, kidneys, heart, and lungs) used in Oddy
+        /// Gets or sets the visceral protein (empty gut, liver, kidneys, heart, and lungs) tracking item for energy used in Oddy.
         /// </summary>
         public RuminantTrackingItemBodyStore ProteinViscera { get; set; }
 
         /// <summary>
-        /// Energy used for fat
+        /// Gets or sets the fat tracking item for energy.
         /// </summary>
         public RuminantTrackingItemBodyStore Fat { get; set; }
 
         /// <summary>
-        /// Sum total protein energy accounting for any non-visceral and visceral protein pools
+        /// Gets the sum total protein energy accounting for any non-visceral and visceral protein pools.
         /// </summary>
         public double ProteinTotal { get { return (Protein?.Amount ?? 0) + (ProteinViscera?.Amount ?? 0); } }
 
         /// <summary>
-        /// Sum change in dry protein energy accounting for any non-visceral and visceral protein pools
+        /// Gets the sum change in dry protein energy accounting for any non-visceral and visceral protein pools.
         /// </summary>
         public double ProteinChange { get { return (Protein?.Change ?? 0) + (ProteinViscera?.Change ?? 0); } }
 
         /// <summary>
-        /// Total fat energy accounting for missing Fat pool
+        /// Gets the total fat energy accounting for missing Fat tracking item.
         /// </summary>
         public double FatTotal { get { return (Fat?.Amount ?? 0); } }
 
         /// <summary>
-        /// Change in fat energy accounting for missing fat pool
+        /// Gets the change in fat energy accounting for missing Fat tracking item.
         /// </summary>
         public double FatChange { get { return (Fat?.Change ?? 0); } }
 
         /// <summary>
-        /// Efficiency growth
+        /// Gets or sets the growth efficiency.
         /// </summary>
         public double Kg { get; set; }
 
         /// <summary>
-        /// Efficiency maintenance
+        /// Gets or sets the maintenance efficiency.
         /// </summary>
         public double Km { get; set; }
 
         /// <summary>
-        /// Efficiency lactation
+        /// Gets or sets the lactation efficiency.
         /// </summary>
         public double Kl { get; set; }
 
         /// <summary>
-        /// Efficiency wool
+        /// Gets or sets the wool efficiency.
         /// </summary>
         public double Kw { get; set; } = 0.18;
 
         /// <summary>
-        /// Reset all running stores
+        /// Resets all running stores.
         /// </summary>
         public void Reset()
         {
@@ -219,7 +220,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Reset all BodyStore Tracking items for time step
+        /// Resets all BodyStore Tracking items for the time step.
         /// </summary>
         public void TimeStepReset()
         {
@@ -228,5 +229,57 @@ namespace Models.CLEM.Resources
             Fat?.TimeStepReset();
         }
 
+        /// <summary>
+        /// Provides the proportion of energy provided for a phase of allocation.
+        /// </summary>
+        /// <param name="allocationPhase">The name of the allocation phase.</param>
+        /// <returns>Proportion of energy provided for the phase or -9999 if phase unknown.</returns>
+        public double ProportionAvailable(string allocationPhase)
+        {
+            double needed;
+            double after;
+
+            switch (allocationPhase)
+            {
+                case "Metabolism":
+                    needed = ForBasalMetabolism + ForProductFormationAverage;
+                    after = FromIntake - ForBasalMetabolism - ForProductFormationAverage;
+                    break;
+                case "Movement":
+                    needed = ForGrazing;
+                    after = FromIntake - ForMaintenance;
+                    break;
+                case "Maintenance":
+                    needed = ForMaintenance + ForProductFormationAverage ;
+                    after = AfterMaintenance;
+                    break;
+                case "Pregnancy":
+                    needed = ForFetus;
+                    after = AfterPregnancy;
+                    break;
+                case "Lactation":
+                    needed = ForLactation;
+                    after = AfterPregnancy - ForLactation;
+                    break;
+                case "ProteinMobilisation":
+                    needed = ForProteinMobilisation;
+                    after = AfterLactation;
+                    break;
+                case "Wool":
+                    needed = ForWool;
+                    after = AfterWool;
+                    break;
+                case "DesiredGain":
+                    needed = ForDesiredGain;
+                    after = AfterWool;
+                    break;
+                default:
+                    return -9999;
+            }
+            if (needed == 0)
+                return double.NaN;
+
+            return Math.Max(0.0, needed + Math.Min(after, 0.0)) / needed;
+        }
     }
 }

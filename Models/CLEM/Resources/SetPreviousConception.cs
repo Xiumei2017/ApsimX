@@ -1,4 +1,5 @@
-﻿using Models.Core;
+using Models.CLEM.Extras;
+using Models.Core;
 using Models.Core.Attributes;
 using System;
 using System.Collections.Generic;
@@ -8,7 +9,7 @@ using System.IO;
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// A component to specify previous concpetion for new females added to the herd
+    /// Represents a component to specify previous concpetion for new females added to the herd.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.GridView")]
@@ -17,26 +18,29 @@ namespace Models.CLEM.Resources
     [Description("Specify the conception status of a new female")]
     [HelpUri(@"Content/Features/Resources/SetPreviousConception.htm")]
     [Version(1, 0, 1, "")]
-    [ModelAssociations(associatedModels: new Type[] { typeof(RuminantParametersGeneral) }, associationStyles: new ModelAssociationStyle[] { ModelAssociationStyle.DescendentOfRuminantType })]
+    [ModelAssociations(associatedModels: [typeof(RuminantParametersGeneral)], associationStyles: [ModelAssociationStyle.DescendentOfRuminantType])]
     [MinimumTimeStepPermitted(TimeStepTypes.Daily)]
     public class SetPreviousConception : CLEMModel, IValidatableObject
     {
+        /// <summary>The resources holder component.</summary>
         [Link]
         private readonly ResourcesHolder resources = null;
+        
+        /// <summary>The clock component.</summary>
         [Link]
         private readonly IClock clock = null;
 
         /// <summary>
-        /// Number of months pregnant
+        /// Gets or sets the number of days pregnant.
         /// </summary>
         [Description("Number of days pregnant")]
         [GreaterThanEqualValue(0)]
         public int NumberDaysPregnant { get; set; }
 
         /// <summary>
-        /// Set the conception details of the female provided
+        /// Sets the conception details of a female provided.
         /// </summary>
-        /// <param name="female">Female to set details</param>
+        /// <param name="female">Female to consider.</param>
         public void SetConceptionDetails(RuminantFemale female)
         {
             // if female can breed
@@ -73,26 +77,26 @@ namespace Models.CLEM.Resources
                     {
                         if (NumberDaysPregnant < ruminantType.Parameters.General.GestationLength.InDays)
                         {
-                            string[] memberNames = new string[] { "Ruminant cohort details" };
+                            string[] memberNames = ["Ruminant cohort details"];
                             yield return new ValidationResult($"The number of days pregant [{NumberDaysPregnant}] for [r=SetPreviousConception] must be less than the gestation length of the breed [{ruminantType.Parameters.General.GestationLength.InDays}]", memberNames);
                         }
                         // get the individual to check female and suitable age for conception supplied.
                         if (ruminantCohort.Age - NumberDaysPregnant >= ruminantType.Parameters.Details.EstimatedAgeAtMaturityFemale)
                         {
-                            string[] memberNames = new string[] { "Ruminant cohort details" };
+                            string[] memberNames = ["Ruminant cohort details"];
                             yield return new ValidationResult($"The individual specified must be at least [{ruminantType.EstimatedAgeAtMaturityFemale}] days old at the time of conception [r=SetPreviousConception] based on estimated age at minimum size for maturity", memberNames);
                         }
                     }
                     else
                     {
-                        string[] memberNames = new string[] { "Ruminant cohort details" };
+                        string[] memberNames = ["Ruminant cohort details"];
                         yield return new ValidationResult($"Cannot locate a [r=RuminantType] in tree structure above [r=SetPreviousConception]", memberNames);
                     }
                 }
             }
             else
             {
-                string[] memberNames = new string[] { "ActivityHolder" };
+                string[] memberNames = ["ActivityHolder"];
                 yield return new ValidationResult("Previous conception status can only be calculated for female ruminants", memberNames);
             }
         }

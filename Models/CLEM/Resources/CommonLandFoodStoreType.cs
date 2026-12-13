@@ -1,4 +1,5 @@
-﻿using DocumentFormat.OpenXml.Vml.Spreadsheet;
+using Models.CLEM.Extras;
+using DocumentFormat.OpenXml.Vml.Spreadsheet;
 using Models.CLEM.Interfaces;
 using Models.Core;
 using Models.Core.Attributes;
@@ -13,7 +14,7 @@ using System.Threading;
 namespace Models.CLEM.Resources
 {
     /// <summary>
-    /// This provides a common land store as GrazeFoodStoreType or AnimalFoodStoreType
+    /// Represents a common land store associated with a GrazeFoodStoreType or AnimalFoodStoreType.
     /// </summary>
     [Serializable]
     [ViewName("UserInterface.Views.PropertyView")]
@@ -26,40 +27,41 @@ namespace Models.CLEM.Resources
     [HelpUri(@"Content/Features/Resources/AnimalFoodStore/CommonLandStoreType.htm")]
     public class CommonLandFoodStoreType : CLEMResourceTypeBase, IResourceWithTransactionType, IValidatableObject, IResourceType, IGrazeFoodStoreType
     {
+        /// <summary>The resources value.</summary>
         [Link(IsOptional = true)]
-        private ResourcesHolder resources = null;
+        private readonly ResourcesHolder resources = null;
 
         /// <inheritdoc/>
         [JsonIgnore]
         public ResourceRequest CurrentGrazingRequest { get; set; } = null;
 
+        /// <summary>Provides the linked FoodStore component.</summary>
         [NonSerialized]
         private object pasture = new();
 
-        private double dryMatterDigestibility { get; set; }
+        /// <summary>The Dry Matter Digestibility (DMD) value.</summary>
+        private double dryMatterDigestibility;
 
-        /// <summary>
-        /// Unit type
-        /// </summary>
+        /// <inheritdoc/>
         [Description("Units (nominal)")]
         public string Units { get; set; } = "kg";
 
         /// <summary>
-        /// Coefficient to convert N% to DMD%
+        /// Gets or sets the coefficient to convert N% to DMD%.
         /// </summary>
         [Description("Coefficient to convert N% to DMD%")]
         [Required]
         public double NToDMDCoefficient { get; set; }
 
         /// <summary>
-        /// Intercept to convert N% to DMD%
+        /// Gets or sets the intercept to convert N% to DMD%.
         /// </summary>
         [Description("Intercept to convert N% to DMD%")]
         [Required]
         public double NToDMDIntercept { get; set; }
 
         /// <summary>
-        /// Nitrogen of common land pasture (%)
+        /// Gets or sets the nitrogen of common land pasture (%).
         /// </summary>
         [Description("Nitrogen of common land pasture")]
         [Required, Percentage]
@@ -67,7 +69,7 @@ namespace Models.CLEM.Resources
         public double Nitrogen { get; set; }
 
         /// <summary>
-        /// Minimum Nitrogen %
+        /// Gets or sets the minimum Nitrogen %.
         /// </summary>
         [Description("Minimum Nitrogen")]
         [Required, Percentage]
@@ -75,7 +77,7 @@ namespace Models.CLEM.Resources
         public double MinimumNitrogen { get; set; }
 
         /// <summary>
-        /// Minimum Dry Matter Digestibility
+        /// Gets or sets the minimum Dry Matter Digestibility.
         /// </summary>
         [Description("Minimum Dry Matter Digestibility")]
         [Required, Percentage]
@@ -83,7 +85,7 @@ namespace Models.CLEM.Resources
         public double MinimumDMD { get; set; }
 
         /// <summary>
-        /// Link to a AnimalFoodStore or GrazeFoodStore for pasture details
+        /// Gets or sets the name of an AnimalFoodStore or GrazeFoodStore for pasture details.
         /// </summary>
         [Description("AnimalFoodStore or GrazeFoodStore type for pasture details")]
         [Core.Display(Type = DisplayType.DropDown, Values = "GetResourcesAvailableByName", ValuesArgs = new object[] { new object[] { "Not specified - general yards", typeof(GrazeFoodStore) } })]
@@ -91,18 +93,19 @@ namespace Models.CLEM.Resources
         public string PastureLink { get; set; }
 
         /// <summary>
-        /// Proportional reduction of N% from linked pasture
+        /// Gets or sets the proportional reduction of N% from linked pasture.
         /// </summary>
         [Description("Proportional reduction of N% from linked pasture")]
         [Required, Proportion]
         public double NitrogenReductionFromPasture { get; set; }
 
         /// <summary>
-        /// Amount (kg)
+        /// Gets the amount (kg).
         /// </summary>
         [JsonIgnore]
-        public double Amount
+        public static double Amount
         {
+            // ToDo: this needs to be brought up to speed with the new Amounts from IResourceType and allow pending removals from grazing.
             get
             {
                 // this is a virtual pool of forage outside the farm
@@ -111,18 +114,14 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>
-        /// Calculate gut fill based on the pasture gutfill quality values and a specified dry matter digestibility.
-        /// </summary>
-        /// <param name="dmd">The dry matter digesibility with which to calculate gut fill</param>
-        /// <returns></returns>
+        /// <inheritdoc/>
         public double CalculateGutFill(double dmd)
         {
             throw new NotImplementedException("Cannot currently calculate GutFill for a Common Land Pasture.");
         }
 
 
-        /// <summary>An event handler to allow us to initialise ourselves.</summary>
+        /// <summary>An event handler responding to <c>Commencing</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("Commencing")]
@@ -136,7 +135,7 @@ namespace Models.CLEM.Resources
             }
         }
 
-        /// <summary>Store amount of pasture available for everyone at the start of the step (kg per hectare)</summary>
+        /// <summary>An event handler responding to <c>CLEMPastureReady</c> for handling the event.</summary>
         /// <param name="sender">The sender.</param>
         /// <param name="e">The <see cref="EventArgs"/> instance containing the event data.</param>
         [EventSubscribe("CLEMPastureReady")]
@@ -170,14 +169,14 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Ecological indicators have been calculated
+        /// Ecological indicators have been calculated.
         /// </summary>
         public event EventHandler EcologicalIndicatorsCalculated;
 
         /// <summary>
-        /// Ecological indicators calculated
+        /// Provides ecological indicators calculated.
         /// </summary>
-        /// <param name="e"></param>
+        /// <param name="e">The e.</param>
         protected virtual void OnEcologicalIndicatorsCalculated(EventArgs e)
         {
             EcologicalIndicatorsCalculated?.Invoke(this, e);
@@ -185,7 +184,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <summary>
-        /// Ecological indicators of this pasture
+        /// Gets or sets the ecological indicators of this pasture.
         /// </summary>
         [JsonIgnore]
         public EcologicalIndicators CurrentEcologicalIndicators { get; set; }
@@ -206,9 +205,9 @@ namespace Models.CLEM.Resources
         /// <inheritdoc/>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (Structure.FindChildren<Transmutation>().Count() > 0)
+            if (Structure.FindChildren<Transmutation>().Any())
             {
-                string[] memberNames = new string[] { "Transmutations" };
+                string[] memberNames = ["Transmutations"];
                 yield return new ValidationResult("Transmutations are not available for the CommonLandFoodStoreType (" + this.Name + ")", memberNames);
             }
 
@@ -221,7 +220,7 @@ namespace Models.CLEM.Resources
                 pasture = resources.FindResourceType<ResourceBaseWithTransactions, IResourceType>(this, PastureLink, OnMissingResourceActionTypes.ReportErrorAndStop, OnMissingResourceActionTypes.ReportErrorAndStop);
                 if (pasture == null)
                 {
-                    string[] memberNames = new string[] { "Pasture link" };
+                    string[] memberNames = ["Pasture link"];
                     yield return new ValidationResult("A link to an animal food store or graze food store type must be supplied to link to common land (" + this.Name + ")", memberNames);
                 }
             }
@@ -229,7 +228,7 @@ namespace Models.CLEM.Resources
             if (PastureLink != null && PastureLink.StartsWith("Not specified"))
             {
                 // no link so need to ensure values are all supplied.
-                List<string> missing = new List<string>();
+                List<string> missing = [];
                 if (NToDMDCoefficient == 0)
                     missing.Add("NToDMDCoefficient");
 
@@ -238,11 +237,11 @@ namespace Models.CLEM.Resources
                     missing.Add("NToDMDIntercept");
                 }
 
-                if (missing.Count() > 0)
+                if (missing.Count > 0)
                 {
                     foreach (var item in missing)
                     {
-                        string[] memberNames = new string[] { item };
+                        string[] memberNames = [item];
                         yield return new ValidationResult("The common land [r=" + this.Name + "] requires [o=" + item + "] as it is not linked to an on-farm pasture", memberNames);
                     }
                 }
@@ -252,16 +251,7 @@ namespace Models.CLEM.Resources
 
         #region transactions
 
-        /// <summary>
-        /// Graze food add method. This style is not supported in GrazeFoodStoreType
-        /// </summary>
-        /// <param name="resourceAmount">
-        /// Object to add. This object can be double or contain additional information (e.g. Nitrogen) of food being
-        /// added
-        /// </param>
-        /// <param name="activity">Name of activity adding resource</param>
-        /// <param name="relatesToResource"></param>
-        /// <param name="category"></param>
+        /// <inheritdoc/>
         public new void AddToResource(object resourceAmount, CLEMModel activity, string relatesToResource, string category)
         {
             // expecting a GrazeFoodStoreResource (PastureManage) or FoodResourcePacket (CropManage)
@@ -274,9 +264,11 @@ namespace Models.CLEM.Resources
             else
             {
                 FoodResourcePacket packet = resourceAmount as FoodResourcePacket;
-                pool = new(packet.Amount);
-                pool.NitrogenPercent = packet.NitrogenPercent;
-                pool.DryMatterDigestibility = packet.DryMatterDigestibility;
+                pool = new(packet.Amount, null)
+                {
+                    NitrogenPercent = packet.NitrogenPercent,
+                    DryMatterDigestibility = packet.DryMatterDigestibility
+                };
             }
 
             if (pool.Amount > 0)
@@ -286,13 +278,13 @@ namespace Models.CLEM.Resources
         }
 
         /// <inheritdoc/>
-        public void Remove(ResourceRequest request, CLEMModel pendingRequestActivity = null)
+        public void Remove(ResourceRequest request)
         {
             // grazing or feeding from store treated the same way
             // grazing does not access pools by breed but gets all it needs of this quality common pasture
             // common pasture quality can be linked to a real pasture or foodstore and this has already been done.
 
-            FoodResourcePacket additionalDetails = new FoodResourcePacket(request.Required)
+            FoodResourcePacket additionalDetails = new(request.Required)
             {
                 NitrogenPercent = this.Nitrogen,
                 DryMatterDigestibility = this.dryMatterDigestibility,
@@ -318,7 +310,7 @@ namespace Models.CLEM.Resources
         }
 
         /// <inheritdoc/>
-        public void ApplyDailyIntakeReduction(double fractionReduced)
+        public static void ApplyDailyIntakeReduction(double _)
         {
         }
 
@@ -337,3 +329,5 @@ namespace Models.CLEM.Resources
         #endregion
     }
 }
+
+
